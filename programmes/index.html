@@ -312,6 +312,19 @@ footer p { margin: 0; } footer a { color: inherit; }
 .pg-qa dd.vu { background: var(--grid); outline: 4px solid var(--grid); border-radius: 4px; }
 .pg-vide { margin: 8px 0 14px; color: var(--muted); font-size: 14px; }
 .pg-suiv { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; } .pg-suiv a { color: var(--fr); }
+
+/* Chaque candidat garde la couleur de ses courbes du Baromètre (couleurs de graphique, pas celles des partis). */
+:root { --c-melenchon: #d23f3f; --c-lisnard: #946503; --c-philippe: #b25e12; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c-melenchon: #ff7a7a; --c-lisnard: #e0b13c; --c-philippe: #f0a050; } }
+:root[data-theme="dark"] { --c-melenchon: #ff7a7a; --c-lisnard: #e0b13c; --c-philippe: #f0a050; }
+.pg-cand { border-left: 5px solid var(--cc); } .pg-cand b { color: var(--cc); }
+.pg-ligne.tete span[style] { color: var(--cc); }
+.pg-cell { background: color-mix(in srgb, var(--cc) 9%, transparent); border-radius: 8px; padding: 6px 8px; }
+.pg-cell .w { color: var(--cc); }
+.pg-cell a { text-decoration-color: color-mix(in srgb, var(--cc) 55%, transparent); }
+.pg-tout > details { border-left: 5px solid var(--cc); }
+.pg-tout > details > summary { color: var(--cc); } .pg-tout > details > summary small { color: var(--muted); }
+.pg-sec li.vu, .pg-qa dd.vu { background: color-mix(in srgb, var(--cc) 14%, transparent); outline-color: color-mix(in srgb, var(--cc) 14%, transparent); }
 .pg-sans { display: grid; gap: 8px; } .pg-sans ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
 .pg-sans h2 { margin: 0; font-size: 18px; }
 </style>
@@ -339,7 +352,7 @@ var aid=function(t,c,i){return 'm-'+t+'-'+c+'-'+i};
 fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(function(D){
   $('pg-regle').textContent=D.regle+' Lu le '+fd(D.maj)+'.';
   var C=D.candidats;
-  $('pg-cands').innerHTML=C.map(function(c){return '<div class="pg-cand"><b>'+esc(c.nom)+'</b>'+esc(c.parti)+' · <a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.programme)+' ↗</a>'+(c.note?'<div class="nt">'+esc(c.note)+'</div>':'')+'</div>'}).join('');
+  $('pg-cands').innerHTML=C.map(function(c){return '<div class="pg-cand" style="--cc:var(--c-'+c.id+')"><b>'+esc(c.nom)+'</b>'+esc(c.parti)+' · <a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.programme)+' ↗</a>'+(c.note?'<div class="nt">'+esc(c.note)+'</div>':'')+'</div>'}).join('');
   $('pg-nav').innerHTML=D.themes.map(function(t){return '<a href="#t-'+t.id+'">'+esc(t.titre)+'</a>'}).join('');
   function liste(t,c){
     var M=t[c.id];
@@ -362,11 +375,11 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
     return [M.length,h];
   }
   $('pg-ths').innerHTML=D.themes.map(function(t,k){
-    var g='<div class="pg-grille"><div class="pg-ligne tete"><span></span>'+C.map(function(c){return '<span>'+esc(c.nom)+'</span>'}).join('')+'</div>'+
+    var g='<div class="pg-grille"><div class="pg-ligne tete"><span></span>'+C.map(function(c){return '<span style="--cc:var(--c-'+c.id+')">'+esc(c.nom)+'</span>'}).join('')+'</div>'+
       t.grille.map(function(l){return '<div class="pg-ligne"><span class="q">'+esc(l.q)+'</span>'+C.map(function(c){var x=l[c.id];
-        return '<div class="pg-cell"><span class="w">'+court[c.id]+'</span>'+(x?'<a href="#" data-th="'+t.id+'" data-c="'+c.id+'" '+(x.ref!=null?'data-i="'+x.ref+'"':'data-t="'+esc(x.t)+'"')+'>'+esc(x.court)+'</a>':'<span class="rien">Rien sur ce point</span>')+'</div>'}).join('')+'</div>'}).join('')+'</div>';
+        return '<div class="pg-cell" style="--cc:var(--c-'+c.id+')"><span class="w">'+court[c.id]+'</span>'+(x?'<a href="#" data-th="'+t.id+'" data-c="'+c.id+'" '+(x.ref!=null?'data-i="'+x.ref+'"':'data-t="'+esc(x.t)+'"')+'>'+esc(x.court)+'</a>':'<span class="rien">Rien sur ce point</span>')+'</div>'}).join('')+'</div>'}).join('')+'</div>';
     var tout=C.map(function(c){var r=liste(t,c);
-      return '<details data-c="'+c.id+'"><summary>'+esc(c.nom)+' <small>'+(r[0]?r[0]+(r[0]>1?' mesures':' mesure'):'aucune mesure')+'</small></summary>'+(r[0]?'<div class="pg-mes">'+r[1]+'</div>':'<p class="pg-vide">Pas de proposition sur ce thème dans le programme.</p>')+'</details>'}).join('');
+      return '<details data-c="'+c.id+'" style="--cc:var(--c-'+c.id+')"><summary>'+esc(c.nom)+' <small>'+(r[0]?r[0]+(r[0]>1?' mesures':' mesure'):'aucune mesure')+'</small></summary>'+(r[0]?'<div class="pg-mes">'+r[1]+'</div>':'<p class="pg-vide">Pas de proposition sur ce thème dans le programme.</p>')+'</details>'}).join('');
     var nx=D.themes[k+1];
     return '<section class="pg-th" id="t-'+t.id+'"><h2>'+esc(t.titre)+'</h2><p class="pg-bref-t">En bref</p>'+g+
       '<p class="pg-note">Résumé de Concret. Toucher un point mène à la mesure citée.</p><p class="pg-bref-t">Toutes les mesures</p><div class="pg-tout">'+tout+'</div>'+
