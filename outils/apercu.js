@@ -43,7 +43,7 @@ function carte(o) {
     '.mi{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-left:auto;max-width:700px}.mm{background:#fff;border:2px solid #e2e2dc;border-radius:20px;padding:16px 20px 18px;display:flex;flex-direction:column;gap:6px}' +
     '.mm span{font-size:22px;color:#62646d;font-weight:600;line-height:1.15;min-height:52px}.mm b{font-family:Newsreader,serif;font-size:54px;font-weight:500;line-height:1}.mm b small{font-size:28px;color:#62646d}' +
     '.mm i{display:block;height:8px;border-radius:4px;background:#e8e8e2;position:relative;overflow:hidden}.mm i u{position:absolute;left:0;top:0;bottom:0;background:#2f5bd3;border-radius:4px}' +
-    '.cd{display:flex;flex-direction:column;gap:14px;margin-left:auto;width:560px}.c{background:#fff;border:2px solid #e2e2dc;border-left-width:12px;border-radius:20px;padding:14px 24px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}.c span{font-size:34px;font-weight:700}.c span small{display:block;font-size:21px;font-weight:500;color:#62646d}.c b{font-family:Newsreader,serif;font-size:44px;font-weight:500;white-space:nowrap}.c b small{font-size:22px;color:#62646d;font-family:"Inter Tight",sans-serif}' +
+    '.cd{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;align-content:center}.c{background:#fff;border:2px solid #e2e2dc;border-left-width:12px;border-radius:20px;padding:12px 22px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}.c span{font-size:34px;font-weight:700}.c span small{display:block;font-size:21px;font-weight:500;color:#62646d}.c b{font-family:Newsreader,serif;font-size:44px;font-weight:500;white-space:nowrap}.c b small{font-size:22px;color:#62646d;font-family:"Inter Tight",sans-serif}' +
     '.f{font-size:23px;color:#62646d}</style></head><body>' +
     '<div class="top"><span class="brand">Concret</span><span class="adr">' + esc(o.adresse) + '</span></div>' +
     '<div class="t">' + esc(o.titre) + '</div><div class="s">' + esc(o.sous) + '</div>' +
@@ -52,7 +52,7 @@ function carte(o) {
     (o.missions ? '<div class="mi">' + o.missions.map(function (m) { return '<div class="mm"><span>' + esc(m.l) + '</span><b>' + m.n + '<small>/' + m.t + '</small></b><i><u style="width:' + Math.round(100 * m.n / m.t) + '%"></u></i></div>'; }).join('') + '</div>' : '') +
     (o.quiz ? '<div class="qz"><div class="qq">' + esc(o.quiz.q) + '</div><div class="qo">' + o.quiz.o.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' : '') +
     (o.etapes ? '<div class="et">' + o.etapes.map(function (x) { return '<div class="e"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '</div>' : '') +
-    (o.cands ? '<div class="cd">' + o.cands.map(function (c) { return '<div class="c" style="border-left-color:' + c.col + '"><span>' + esc(c.n) + '<small>' + esc(c.p) + ' · ' + esc(c.prog) + '</small></span></div>'; }).join('') + '</div>' : '') +
+    (o.cands ? '<div class="cd">' + o.cands.map(function (c) { return '<div class="c" style="border-left-color:' + c.col + '"><span>' + esc(c.n) + '<small>' + esc(c.p) + '</small></span></div>'; }).join('') + '</div>' : '') +
     (o.dates ? '<div class="dates">' + o.dates.map(function (d) { return '<div class="d"><span>' + esc(d[0]) + '</span><b>' + esc(d[1]) + '</b></div>'; }).join('') + '</div>' : '') + '</div>' +
     '<div class="f">' + esc(o.pied) + '</div></body></html>';
 }
@@ -122,12 +122,12 @@ function carte(o) {
     cartes.push({ f: 'budget', titre: 'Faites le budget 2027', sous: 'Choisissez les mesures, voyez le déficit et la dette jusqu\'en 2031', n: [String(nb), ' mesures'], nt: 'chiffrées par leur source, à voter une par une, ou créez les vôtres', dates: [], pied: 'Sources : projets de loi de finances et de financement de la sécurité sociale pour 2027, modèle Mésange (Trésor et Insee) · calcul de Concret', adresse: 'concret2027.fr/budget' });
   }
   // Concret sur l'écran d'accueil : les étapes (la carte que montre WhatsApp quand on envoie la page), sans chiffre.
-  // Les programmes : chaque candidat dans la couleur de ses courbes du Baromètre, avec son parti et le nom de son programme.
+  // Les programmes : chaque candidat dans la couleur de ses courbes du Baromètre, avec l'état de son programme (pas de nombre de
+  // mesures : les programmes ne sont pas découpés de la même façon, le chiffre se lirait comme une comparaison).
   var PGF = path.join(ROOT, 'donnees', 'programmes.json');
   if (fs.existsSync(PGF)) {
-    // Pas de nombre de mesures : les programmes ne sont pas découpés de la même façon, le chiffre se lirait comme une comparaison.
-    var PG = JSON.parse(fs.readFileSync(PGF, 'utf8')), COLP = { melenchon: '#d23f3f', lisnard: '#946503', philippe: '#b25e12' };
-    cartes.push({ f: 'programmes', titre: 'Les programmes, thème par thème', sous: 'Ce que proposent les candidats qui ont publié un programme complet, cité mot pour mot', n: [String(PG.themes.length), ' thèmes'], nt: 'chacun avec un résumé point par point et toutes les mesures', cands: PG.candidats.map(function (c) { return { n: c.nom, p: c.parti, prog: c.programme, col: COLP[c.id] || '#62646d' }; }), adresse: 'concret2027.fr/programmes', pied: '' });
+    var PG = JSON.parse(fs.readFileSync(PGF, 'utf8'));
+    cartes.push({ f: 'programmes', titre: 'Les programmes, thème par thème', sous: 'Ce que proposent les candidats qui ont publié un programme ou des mesures, cité mot pour mot ; les autres n\'en ont pas encore publié', cands: PG.candidats.map(function (c) { return { n: c.nom, p: c.etat, col: c.col }; }), adresse: 'concret2027.fr/programmes', pied: '' });
   }
   if (fs.existsSync(path.join(ROOT, 'application', 'index.html'))) cartes.push({ f: 'application', titre: 'Concret sur l\'écran d\'accueil', sous: 'Une icône, comme une application, sur téléphone et ordinateur : rien à télécharger', etapes: [['iPhone, dans Safari', 'Partager (ou ⋯ → Partager) → Sur l\'écran d\'accueil → Ajouter'], ['Android, dans Chrome', '⋮ → Ajouter à l\'écran d\'accueil → Installer'], ['Ordinateur, Chrome ou Edge', 'Icône d\'installation de la barre d\'adresse → Installer']], adresse: 'concret2027.fr/application', pied: 'Concret : la France face à ses voisins, mandat par mandat' });
   // Une image n'est refaite que si son contenu a changé (empreinte du texte de la carte) : le dépôt ne grossit pas chaque jour.
