@@ -355,6 +355,7 @@ nav.jump.pg-cache { opacity: 0; pointer-events: none; }
 .pg-cand a { flex-basis: 100%; }
 .pg-cand.absent { border-left-style: dashed; opacity: .85; }
 .pg-cand.absent b { color: var(--muted); }
+nav.jump { margin-bottom: calc(-1 * var(--jxh, 49px)); }
 </style>
 </head>
 <body>
@@ -422,7 +423,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
         return '<div class="pg-cell '+cl(c)+'">'+w+'<a href="#m-'+t.id+'-'+x.refs[0]+'" data-th="'+t.id+'" data-c="'+c.id+'" data-r="'+x.refs.join(' ')+'">'+esc(tyf(x.court))+'</a></div>'}).join('')+(rl?'<p class="pg-rien-l">'+esc(rl)+'</p>':'')+'</div>'}).join('')+'</div>';
     var tout=C.map(function(c){var n=(t.m[c.id]||[]).length+(t.ailleurs[c.id]||[]).length,av=(D.avenir[c.id]||[]).indexOf(t.id)>=0;
       return '<details class="'+cl(c)+'" data-c="'+c.id+'" data-th="'+t.id+'"><summary>'+esc(c.nom)+' <small>'+(n?'voir les mesures':(av?'thème annoncé « à venir »':'aucune mesure'))+'</small></summary>'+(n?'<div class="pg-mes"></div>':'<p class="pg-vide">'+(av?'Ce thème est annoncé « à venir » dans le projet du candidat.':'Pas de proposition sur ce thème dans ce qui est publié.')+'</p>')+'</details>'}).join('');
-    return '<section class="theme pg-th" id="t-'+t.id+'" data-court="'+esc(t.court)+'"><h2>'+esc(t.titre)+'</h2>'+(C.length<CA.length?'<p class="pg-filtre">'+C.length+' candidat'+(C.length>1?'s':'')+' sur '+CA.length+' affichés · <button type="button" class="pg-tous">Afficher les '+CA.length+'</button></p>':'')+'<p class="pg-t">En bref</p>'+g+
+    return '<section class="theme pg-th" id="t-'+t.id+'" data-court="'+esc(t.court)+'"><h2>'+esc(t.titre)+'</h2>'+(C.length<CA.length?'<p class="pg-filtre">'+C.length+' candidat'+(C.length>1?'s':'')+' sur '+CA.length+' affiché'+(C.length>1?'s':'')+' · <button type="button" class="pg-tous">Afficher les '+CA.length+'</button></p>':'')+'<p class="pg-t">En bref</p>'+g+
       '<p class="pg-note">Résumé de Concret. Toucher une réponse mène aux mesures citées.</p><p class="pg-t">Les mesures citées, par candidat</p><div class="pg-tout">'+tout+'</div></section>'}).join('');
   }
   choix();dessiner();
