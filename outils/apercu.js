@@ -31,7 +31,7 @@ function carte(o) {
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">' +
     '<style>*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;background:#f6f6f3;color:#1c1d22;font-family:"Inter Tight",system-ui,sans-serif;padding:44px 60px 40px;display:flex;flex-direction:column}' +
     '.top{display:flex;justify-content:space-between;align-items:baseline}.brand{font-family:Newsreader,serif;font-size:40px;color:#2f5bd3}.adr{font-size:26px;font-weight:700;color:#2f5bd3}' +
-    '.t{font-size:' + (o.titre.length > 30 ? 60 : 78) + 'px;font-weight:700;letter-spacing:-.015em;margin:6px 0 0;line-height:1.02}.s{font-size:28px;color:#62646d;margin-top:10px;line-height:1.25}' +
+    (o.cands ? '.t{font-family:Newsreader,serif;font-weight:500!important;letter-spacing:0!important}' : '') + '.t{font-size:' + (o.titre.length > 30 ? 60 : 78) + 'px;font-weight:700;letter-spacing:-.015em;margin:6px 0 0;line-height:1.02}.s{font-size:28px;color:#62646d;margin-top:10px;line-height:1.25}' +
     '.mid{flex:1;display:flex;align-items:center;gap:44px}.gauche{display:flex;flex-direction:column;gap:6px}.n{font-family:Newsreader,serif;font-size:200px;line-height:.8;white-space:nowrap;letter-spacing:-.02em}.n small{font-size:72px;color:#62646d;letter-spacing:0}' +
     '.nt{font-size:25px;color:#62646d;max-width:360px;line-height:1.3}.pres{display:flex;gap:16px;margin-left:auto}' + (large ? '.pres{margin:0;width:100%}.p{flex:1}' : '') +
     '.p{width:' + (large ? 'auto' : '164px') + ';background:#fff;border:2px solid #e2e2dc;border-radius:22px;padding:' + (large ? '22px 8px 30px' : '18px 8px 26px') + ';text-align:center;position:relative;overflow:hidden}' +
@@ -127,7 +127,7 @@ function carte(o) {
   var PGF = path.join(ROOT, 'donnees', 'programmes.json');
   if (fs.existsSync(PGF)) {
     var PG = JSON.parse(fs.readFileSync(PGF, 'utf8'));
-    cartes.push({ f: 'programmes', titre: 'Les programmes, thème par thème', sous: 'Ce que proposent les candidats qui ont publié un programme ou des mesures, cité mot pour mot ; les autres n\'en ont pas encore publié', cands: PG.candidats.map(function (c) { return { n: c.nom, p: c.etat, col: c.col }; }), adresse: 'concret2027.fr/programmes', pied: '' });
+    cartes.push({ f: 'programmes', titre: 'Les programmes, thème par thème', sous: 'Retraites, SMIC, loyers, droit du sol… : ce que propose chacun, cité mot pour mot. Où en sont les autres : sur la page. Lu le ' + new Date(PG.maj + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.', cands: PG.candidats.map(function (c) { return { n: c.nom, p: c.niveau + ' · ' + c.etat, col: c.col }; }), adresse: 'concret2027.fr/programmes', pied: '' });
   }
   if (fs.existsSync(path.join(ROOT, 'application', 'index.html'))) cartes.push({ f: 'application', titre: 'Concret sur l\'écran d\'accueil', sous: 'Une icône, comme une application, sur téléphone et ordinateur : rien à télécharger', etapes: [['iPhone, dans Safari', 'Partager (ou ⋯ → Partager) → Sur l\'écran d\'accueil → Ajouter'], ['Android, dans Chrome', '⋮ → Ajouter à l\'écran d\'accueil → Installer'], ['Ordinateur, Chrome ou Edge', 'Icône d\'installation de la barre d\'adresse → Installer']], adresse: 'concret2027.fr/application', pied: 'Concret : la France face à ses voisins, mandat par mandat' });
   // Une image n'est refaite que si son contenu a changé (empreinte du texte de la carte) : le dépôt ne grossit pas chaque jour.
