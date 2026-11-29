@@ -353,6 +353,8 @@ nav.jump.pg-cache { opacity: 0; pointer-events: none; }
 .pg-filtre { margin: 0; font-size: 13.5px; color: var(--muted); }
 .pg-tous { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--fr); background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-decoration: underline; }
 .pg-cand a { flex-basis: 100%; }
+.pg-cand.absent { border-left-style: dashed; opacity: .85; }
+.pg-cand.absent b { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -389,6 +391,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   var cl=function(c){return 'c-'+c.id};
   $('pg-pourquoi').textContent=D.pourquoi;$('pg-absents').innerHTML=esc(D.absents)+' <a href="#etat">Où en sont les programmes ↓</a>';
   $('pg-cands').innerHTML=CA.map(function(c){return '<div class="pg-cand '+cl(c)+'"><b>'+esc(c.nom)+'</b><span>'+esc(c.parti)+'</span><span class="et">'+esc(c.niveau)+' <small>· '+esc(c.etat)+'</small></span><a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.programme)+' ↗</a></div>'}).join('');
+  $('pg-cands').innerHTML+=(D.vus||[]).map(function(v){return '<div class="pg-cand absent" style="--cc:var(--muted)"><b>'+esc(v.nom)+'</b><span>'+esc(v.parti)+'</span><span class="et">'+esc(v.etat)+'</span><a href="#etat">Voir le tableau ↓</a></div>'}).join('');
   $('pg-regles').innerHTML=D.regles.map(function(r){return '<li>'+esc(r)+'</li>'}).join('')+'<li>Lu le '+fd(D.maj)+'.</li>';
   $('reponse').innerHTML=D.themes.map(function(t){return '<a href="#t-'+t.id+'">'+esc(t.court)+'</a>'}).join('');
   function liste(t,c){
