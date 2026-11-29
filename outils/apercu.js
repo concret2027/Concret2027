@@ -31,7 +31,7 @@ function carte(o) {
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">' +
     '<style>*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;background:#f6f6f3;color:#1c1d22;font-family:"Inter Tight",system-ui,sans-serif;padding:44px 60px 40px;display:flex;flex-direction:column}' +
     '.top{display:flex;justify-content:space-between;align-items:baseline}.brand{font-family:Newsreader,serif;font-size:40px;color:#2f5bd3}.adr{font-size:26px;font-weight:700;color:#2f5bd3}' +
-    '.t{font-size:' + (o.titre.length > 30 ? 60 : 78) + 'px;font-weight:700;letter-spacing:-.015em;margin:6px 0 0;line-height:1.02}.s{font-size:28px;color:#62646d;margin-top:10px;line-height:1.25}' +
+    (o.cands ? '.t{font-family:Newsreader,serif;font-weight:500!important;letter-spacing:0!important}' : '') + '.t{font-size:' + (o.titre.length > 30 ? 60 : 78) + 'px;font-weight:700;letter-spacing:-.015em;margin:6px 0 0;line-height:1.02}.s{font-size:28px;color:#62646d;margin-top:10px;line-height:1.25}' +
     '.mid{flex:1;display:flex;align-items:center;gap:44px}.gauche{display:flex;flex-direction:column;gap:6px}.n{font-family:Newsreader,serif;font-size:200px;line-height:.8;white-space:nowrap;letter-spacing:-.02em}.n small{font-size:72px;color:#62646d;letter-spacing:0}' +
     '.nt{font-size:25px;color:#62646d;max-width:360px;line-height:1.3}.pres{display:flex;gap:16px;margin-left:auto}' + (large ? '.pres{margin:0;width:100%}.p{flex:1}' : '') +
     '.p{width:' + (large ? 'auto' : '164px') + ';background:#fff;border:2px solid #e2e2dc;border-radius:22px;padding:' + (large ? '22px 8px 30px' : '18px 8px 26px') + ';text-align:center;position:relative;overflow:hidden}' +
@@ -43,6 +43,7 @@ function carte(o) {
     '.mi{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-left:auto;max-width:700px}.mm{background:#fff;border:2px solid #e2e2dc;border-radius:20px;padding:16px 20px 18px;display:flex;flex-direction:column;gap:6px}' +
     '.mm span{font-size:22px;color:#62646d;font-weight:600;line-height:1.15;min-height:52px}.mm b{font-family:Newsreader,serif;font-size:54px;font-weight:500;line-height:1}.mm b small{font-size:28px;color:#62646d}' +
     '.mm i{display:block;height:8px;border-radius:4px;background:#e8e8e2;position:relative;overflow:hidden}.mm i u{position:absolute;left:0;top:0;bottom:0;background:#2f5bd3;border-radius:4px}' +
+    '.cd{flex:1;display:grid;grid-template-columns:repeat(' + (o.cands && o.cands.length > 6 ? 3 : 2) + ',1fr);gap:12px 14px;align-content:center}.c{background:#fff;border:2px solid #e2e2dc;border-left-width:10px;border-radius:18px;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}.c span{font-size:' + (o.cands && o.cands.length > 6 ? 27 : 34) + 'px;font-weight:700;line-height:1.15}.c span small{display:block;font-size:18px;font-weight:500;color:#62646d}.c b{font-family:Newsreader,serif;font-size:44px;font-weight:500;white-space:nowrap}.c b small{font-size:22px;color:#62646d;font-family:"Inter Tight",sans-serif}' +
     '.f{font-size:23px;color:#62646d}</style></head><body>' +
     '<div class="top"><span class="brand">Concret</span><span class="adr">' + esc(o.adresse) + '</span></div>' +
     '<div class="t">' + esc(o.titre) + '</div><div class="s">' + esc(o.sous) + '</div>' +
@@ -51,6 +52,7 @@ function carte(o) {
     (o.missions ? '<div class="mi">' + o.missions.map(function (m) { return '<div class="mm"><span>' + esc(m.l) + '</span><b>' + m.n + '<small>/' + m.t + '</small></b><i><u style="width:' + Math.round(100 * m.n / m.t) + '%"></u></i></div>'; }).join('') + '</div>' : '') +
     (o.quiz ? '<div class="qz"><div class="qq">' + esc(o.quiz.q) + '</div><div class="qo">' + o.quiz.o.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' : '') +
     (o.etapes ? '<div class="et">' + o.etapes.map(function (x) { return '<div class="e"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '</div>' : '') +
+    (o.cands ? '<div class="cd">' + o.cands.map(function (c) { return '<div class="c" style="border-left-color:' + c.col + (c.abs ? ';background:#efefeb;border-left-style:dashed' : '') + '"><span' + (c.abs ? ' style="color:#62646d"' : '') + '>' + esc(c.n) + '<small>' + esc(c.p) + '</small></span></div>'; }).join('') + '</div>' : '') +
     (o.dates ? '<div class="dates">' + o.dates.map(function (d) { return '<div class="d"><span>' + esc(d[0]) + '</span><b>' + esc(d[1]) + '</b></div>'; }).join('') + '</div>' : '') + '</div>' +
     '<div class="f">' + esc(o.pied) + '</div></body></html>';
 }
@@ -120,6 +122,13 @@ function carte(o) {
     cartes.push({ f: 'budget', titre: 'Faites le budget 2027', sous: 'Choisissez les mesures, voyez le déficit et la dette jusqu\'en 2031', n: [String(nb), ' mesures'], nt: 'chiffrées par leur source, à voter une par une, ou créez les vôtres', dates: [], pied: 'Sources : projets de loi de finances et de financement de la sécurité sociale pour 2027, modèle Mésange (Trésor et Insee) · calcul de Concret', adresse: 'concret2027.fr/budget' });
   }
   // Concret sur l'écran d'accueil : les étapes (la carte que montre WhatsApp quand on envoie la page), sans chiffre.
+  // Les programmes : chaque candidat dans la couleur de ses courbes du Baromètre, avec l'état de son programme (pas de nombre de
+  // mesures : les programmes ne sont pas découpés de la même façon, le chiffre se lirait comme une comparaison).
+  var PGF = path.join(ROOT, 'donnees', 'programmes.json');
+  if (fs.existsSync(PGF)) {
+    var PG = JSON.parse(fs.readFileSync(PGF, 'utf8'));
+    cartes.push({ f: 'programmes', titre: 'Les programmes, thème par thème', sous: 'Retraites, SMIC, loyers, droit du sol… : ce que propose chacun, cité mot pour mot.  Lu le ' + new Date(PG.maj + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.', cands: PG.candidats.map(function (c) { return { n: c.nom, p: c.niveau + ' · ' + c.etat, col: c.col }; }).concat((PG.vus || []).map(function (v) { return { n: v.nom, p: v.etat, col: '#b9bbc2', abs: true }; })).sort(function (a, b) { var k = function (n) { return n.replace(/^(Jean-Luc|Gabriel|Nicolas|David|Édouard|Bruno|Dominique de|Raphaël|Marine) /, ''); }; return k(a.n).localeCompare(k(b.n), 'fr'); }), adresse: 'concret2027.fr/programmes', pied: '' });
+  }
   if (fs.existsSync(path.join(ROOT, 'application', 'index.html'))) cartes.push({ f: 'application', titre: 'Concret sur l\'écran d\'accueil', sous: 'Une icône, comme une application, sur téléphone et ordinateur : rien à télécharger', etapes: [['iPhone, dans Safari', 'Partager (ou ⋯ → Partager) → Sur l\'écran d\'accueil → Ajouter'], ['Android, dans Chrome', '⋮ → Ajouter à l\'écran d\'accueil → Installer'], ['Ordinateur, Chrome ou Edge', 'Icône d\'installation de la barre d\'adresse → Installer']], adresse: 'concret2027.fr/application', pied: 'Concret : la France face à ses voisins, mandat par mandat' });
   // Une image n'est refaite que si son contenu a changé (empreinte du texte de la carte) : le dépôt ne grossit pas chaque jour.
   var EMP = path.join(OUT, 'empreintes.json'), emp = fs.existsSync(EMP) ? JSON.parse(fs.readFileSync(EMP, 'utf8')) : {}, faites = [];

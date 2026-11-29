@@ -96,6 +96,7 @@
   var PAGES = [
     { u: '/', l: 'Accueil', t: 'La France mandat par mandat, et son pouls', ic: 'accueil', large: 1 },
     { u: '/barometre/', l: 'Baromètre 2027', t: 'Présidentielle : sondages, parieurs, Wikipédia', ic: 'barometre', g: 'Chaque jour' },
+    { u: '/programmes/', l: 'Les programmes', t: 'Ce que proposent les candidats, thème par thème', ic: 'programmes', g: 'Chaque jour' },
     { u: '/quiz/', l: 'Quiz du jour', t: 'Huit questions sourcées', ic: 'quiz', g: 'Chaque jour' },
     { u: '/votez/', l: 'Votez les lois', t: 'Les vrais votes de l\'Assemblée, à votre tour', ic: 'votez', g: 'Chaque jour' },
     { u: '/budget/', l: 'Faites le budget 2027', t: 'Choisissez les mesures, voyez déficit et dette jusqu\'en 2031', ic: 'budget', g: 'Chaque jour' },
@@ -113,6 +114,7 @@
   var IC = {
     accueil: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     barometre: '<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/>',
+    programmes: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6"/><path d="M9 13h6"/><path d="M9 17h4"/>',
     quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17.2v.1"/>',
     vie: '<path d="M4 8h16l-1.5 11h-13z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
     finances: '<path d="M17 6.5A6.5 6.5 0 1 0 17 17.5"/><path d="M4 10.5h9"/><path d="M4 13.5h9"/>',
