@@ -315,7 +315,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   $('pg-qs').innerHTML=D.questions.map(function(q){
     return '<section class="pg-q" id="q-'+q.id+'" data-m="'+esc(q.mission)+'"><div class="ms">'+esc(q.mission)+'</div><h2>'+esc(q.question)+'</h2><div class="pg-cols">'+
     D.candidats.map(function(c){var r=q.reponses[c.id];
-      if(!r)return '<div class="pg-col"><div class="who">'+esc(c.nom)+'</div><p class="ctx">Rien sur ce sujet dans le programme publié.</p></div>';
+      if(!r)return '<div class="pg-col"><div class="who">'+esc(c.nom)+'</div><p class="ctx">Pas de proposition sur ce sujet dans les pages du programme lues.</p></div>';
       var u=[]; return '<div class="pg-col"><div class="who">'+esc(c.nom)+'</div>'+(r.court?'<div class="court">'+esc(r.court)+'</div>':'')+
        r.citations.map(function(ci){return '<blockquote>'+esc(ci.texte)+'</blockquote>'}).join('')+(r.contexte?'<p class="ctx">'+esc(r.contexte)+'</p>':'')+
        r.citations.filter(function(ci){if(u.indexOf(ci.url)>=0)return false;u.push(ci.url);return true}).map(function(ci){return '<a class="src" href="'+esc(ci.url)+'" target="_blank" rel="noopener">Lire dans le programme ↗</a>'}).join('')+'</div>'}).join('')+'</div></section>'}).join('');
