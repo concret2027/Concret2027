@@ -17,7 +17,7 @@
 <title>Les programmes · Concret</title>
 <meta name="description" content="Les programmes publiés des candidats à la présidentielle 2027, thème par thème : un résumé point par point et chaque mesure citée mot pour mot, avec sa source. Les autres candidats n’ont pas encore publié de programme.">
 <meta property="og:title" content="Les programmes, thème par thème">
-<meta property="og:description" content="Attal, Lisnard, Mélenchon, Philippe, Retailleau, Villepin : ce que propose chacun, thème par thème, cité mot pour mot. Les autres n’ont pas encore publié de programme.">
+<meta property="og:description" content="Attal, Dupont-Aignan, Lisnard, Mélenchon, Philippe, Retailleau, Villepin : ce que propose chacun, thème par thème, cité mot pour mot. Les autres n’ont pas encore publié de programme.">
 <meta property="og:url" content="https://concret2027.fr/programmes/">
 <link rel="canonical" href="https://concret2027.fr/programmes/">
 <meta property="og:type" content="website">
@@ -371,11 +371,12 @@ nav.jump.pg-cache { opacity: 0; pointer-events: none; }
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)}, esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
-var ty=function(s){return String(s).replace(/(\d) (?=\d{3}\b)/g,'$1\u202f').replace(/ ([;:?!»])/g,'\u202f$1').replace(/« /g,'«\u202f')};
+var ty=function(s){return String(s).replace(/(\d) (?=\d{3}\b)/g,'$1\u202f').replace(/ ([;:?!»])/g,'\u202f$1').replace(/« /g,'«\u202f').replace(/(\d) (?=[A-Za-zÀ-ÿ%€])/g,'$1\u00a0')};
   var tyf=function(s){s=ty(s);var i=s.lastIndexOf(' ');return i>0?s.slice(0,i)+'\u00a0'+s.slice(i+1):s};
   var fd=function(d){return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})};
 fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(function(D){
-  var CA=D.candidats, C=CA, M=D.M, TT={}; D.themes.forEach(function(t){TT[t.id]=t});
+  var CA=D.candidats, C=CA, M=null, PM=null, TT={};
+  var charger=function(){if(!PM)PM=fetch('/donnees/programmes_mesures.json').then(function(r){return r.json()}).then(function(x){M=x});return PM}; D.themes.forEach(function(t){TT[t.id]=t});
   var sombre=function(){var t=document.documentElement.getAttribute('data-theme');return t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)};
   var css='';C.forEach(function(c){css+='.c-'+c.id+'{--cc:'+c.col+'}'});
   css+='@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) '+C.map(function(c){return '.c-'+c.id+'{--cc:'+c.sombre+'}'}).join(' :root:not([data-theme="light"]) ')+'}';
@@ -419,7 +420,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   }
   choix();dessiner();
   var CC={};CA.forEach(function(c){CC[c.id]=c});
-  function remplir(d){var b=d.querySelector('.pg-mes');if(!b||b.dataset.ok)return;b.dataset.ok=1;b.innerHTML=liste(TT[d.dataset.th],CC[d.dataset.c])+'<button type="button" class="pg-replier">Replier ↑</button>'}
+  function remplir(d){var b=d.querySelector('.pg-mes');if(!b||b.dataset.ok)return Promise.resolve();if(!M)b.innerHTML='<p class="pg-vide">Chargement des mesures…</p>';return charger().then(function(){if(b.dataset.ok)return;b.dataset.ok=1;b.innerHTML=liste(TT[d.dataset.th],CC[d.dataset.c])+'<button type="button" class="pg-replier">Replier ↑</button>'})}
   $('pg-ths').addEventListener('toggle',function(e){if(e.target.open)remplir(e.target)},true);
   $('etat-note').textContent=D.etat_note;
   $('etat-t').innerHTML='<tr><th>Candidat</th><th>État</th><th>Ce qui est publié</th></tr>'+CA.map(function(c){return '<tr><td><b>'+esc(c.nom)+'</b><br>'+esc(c.parti)+'</td><td class="e">'+esc(c.niveau)+'</td><td>'+esc(c.detail)+'\u00a0<a href="'+esc(c.url)+'" target="_blank" rel="noopener">↗</a></td></tr>'}).join('')+
@@ -428,6 +429,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   $('pg-ths').addEventListener('click',function(e){
     var r=e.target.closest('.pg-replier');if(r){var d=r.closest('details');d.open=false;aller(d.closest('section'));return}
     var a=e.target.closest('.pg-cell a');if(!a)return;e.preventDefault();window._pgDerniere=a.closest('.pg-ligne');
+    var s0=$('t-'+a.dataset.th),d0=s0.querySelector('details[data-c="'+a.dataset.c+'"]');remplir(d0).then(function(){
     var s=$('t-'+a.dataset.th),d=s.querySelector('details[data-c="'+a.dataset.c+'"]');remplir(d);d.open=true;s.querySelectorAll('.ctx').forEach(function(x){x.remove()});
     s.querySelectorAll('.vu').forEach(function(x){x.classList.remove('vu')});s.querySelectorAll('.pg-retour').forEach(function(x){x.remove()});
     var els=a.dataset.r.split(' ').map(function(i){return $('m-'+a.dataset.th+'-'+i)}).filter(Boolean);if(!els.length)return;
@@ -435,7 +437,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
     var b=document.createElement('a');b.className='pg-retour';b.href='#t-'+a.dataset.th;b.textContent='↑ Retour au résumé';
     b.addEventListener('click',function(ev){ev.preventDefault();var lg=a.closest('.pg-ligne');aller(lg);lg.classList.add('vu');setTimeout(function(){lg.classList.remove('vu')},1500)});els[els.length-1].appendChild(b);
     try{history.pushState({ligne:a.dataset.th+'|'+a.dataset.c+'|'+a.dataset.r},'',a.getAttribute('href'))}catch(ex){}
-    aller(els[0])});
+    aller(els[0])})});
   window.addEventListener('popstate',function(e){var k=e.state&&e.state.ligne;var lg=null;
     if(!k&&window._pgDerniere)lg=window._pgDerniere;
     if(k){var q=k.split('|'),a=document.querySelector('.pg-cell a[data-th="'+q[0]+'"][data-c="'+q[1]+'"][data-r="'+q[2]+'"]');lg=a&&a.closest('.pg-ligne')}
