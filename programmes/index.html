@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="af9089bb08ec">
+<meta name="concret-version" content="742f298727a2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -158,6 +158,13 @@ main#pg-main { display: block; min-width: 0; }
 .duo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .duo button { border: 1.5px solid var(--cc); background: var(--panel); color: var(--cc); border-radius: 999px; padding: 0 14px; min-height: 44px; font-size: 14.5px; font-weight: 600; cursor: pointer; }
 .duo button[aria-pressed="true"] { background: var(--cc); color: var(--bg); }
+.fa { margin: 18px 0 28px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.fa h2 { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.fa .duo button { background: var(--bg); }
+.fa .duo button[aria-pressed="true"] { background: var(--cc); }
+.fa-act { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
+.fa-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 15px; text-decoration: none; }
+.fa-act .pt-partage { margin: 0; }
 .hint { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
 .pg-filtre { margin: 10px 0 0; font-size: 13.5px; color: var(--muted); }
 .pg-tous { font: inherit; font-weight: 600; color: var(--fr); background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
@@ -341,6 +348,12 @@ main#pg-main { display: block; min-width: 0; }
       <div class="cands" id="cands"></div>
       <p class="absents"><a href="#etat" id="absents"></a></p>
     </section>
+    <section class="fa" id="face" aria-labelledby="fa-h">
+      <h2 id="fa-h">Face à face</h2>
+      <p class="hint" id="fa-hint">Choisissez deux candidats pour comparer leurs propositions, thème par thème.</p>
+      <div class="duo" id="fa-duo" role="group" aria-label="Choisir deux candidats"></div>
+      <div class="fa-act" id="fa-act" hidden></div>
+    </section>
     <section class="sujets" id="debut" aria-labelledby="db-h">
       <h2 id="db-h">Pour commencer</h2>
       <p class="crit" id="crit"></p>
@@ -400,6 +413,16 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   var aff=function(){return S.mode==='duo'&&S.duo.length===2?CA.filter(function(c){return S.duo.indexOf(c.id)>=0}):CA};
 
   /* ----- Accueil ----- */
+  var FA=S.mode==='duo'&&S.duo.length===2?S.duo.slice():[];
+  function faDessin(){$('fa-duo').innerHTML=CA.map(function(c){return '<button type="button" class="'+cl(c)+'" data-fa="'+c.id+'" aria-pressed="'+(FA.indexOf(c.id)>=0)+'">'+esc(c.court)+'</button>'}).join('');
+    var ok=FA.length===2,n=CA.filter(function(c){return FA.indexOf(c.id)>=0}).map(function(c){return c.court});
+    $('fa-hint').textContent=ok?'Deux candidats, dans l’ordre alphabétique. Toucher un troisième remplace le premier choisi.':'Choisissez deux candidats pour comparer leurs propositions, thème par thème'+(FA.length?' (1 sur 2).':'.');
+    $('fa-act').hidden=!ok;$('fa-act').innerHTML=ok?'<a class="fa-go" href="#t-'+D.themes[0].id+'+'+FA.join('+')+'">Comparer '+esc(n[0])+' et '+esc(n[1])+' ›</a>'+btnP('d',D.themes[0].id,0):''}
+  $('fa-duo').addEventListener('click',function(e){var b=e.target.closest('[data-fa]');if(!b)return;var id=b.dataset.fa,k=FA.indexOf(id);
+    if(k>=0)FA.splice(k,1);else{FA.push(id);if(FA.length>2)FA.shift()}
+    var ordre=FA.slice();FA=CA.map(function(c){return c.id}).filter(function(x){return ordre.indexOf(x)>=0});
+    if(FA.length===2){S.mode='duo';S.duo=FA.slice();garder()}
+    faDessin();var f=document.querySelector('#fa-duo [data-fa="'+id+'"]');if(f)f.focus({preventScroll:true})});
   $('cands').innerHTML=CA.map(function(c){return '<a class="cand '+cl(c)+'" href="#c-'+c.id+'" aria-label="Le programme de '+esc(c.nom)+'"><i></i>'+esc(c.court)+'</a>'}).join('');
   var famille=function(n){return n.replace(/^\S+\s+/,'')};
   $('absents').textContent=(D.vus||[]).map(function(v){return famille(v.nom)}).join(', ')+'… : où en sont les programmes ↓';
@@ -550,7 +573,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
       return}
     if((m=h.match(/^c-([a-z]+)$/))&&CC[m[1]]){S.depuis=prev!=='load';S.vue='ca';S.c=m[1];montrer('ca');vueCand();window.scrollTo({top:0,behavior:'auto'});
       var hc=document.querySelector('#v-ca .ca-h');if(hc&&prev!=='load')hc.focus({preventScroll:true});return}
-    S.vue='acc';montrer('acc');document.title='Les programmes · Concret';
+    S.vue='acc';montrer('acc');FA=S.mode==='duo'&&S.duo.length===2?S.duo.slice():[];faDessin();document.title='Les programmes · Concret';
     if(h==='reponse')h='sujets';
     var cible=h&&$(h);
     if(h==='sujets'&&S.dernierT&&$('tu-'+S.dernierT)&&prev!=='acc'){var tu=$('tu-'+S.dernierT);window.scrollTo({top:Math.max(0,tu.getBoundingClientRect().top+window.pageYOffset-innerHeight/3),behavior:'auto'});tu.focus({preventScroll:true})}
