@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="1f2fe6950439">
+<meta name="concret-version" content="52207c72d22e">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -33,6 +33,7 @@
 .liste-q a { display: flex; align-items: center; min-height: 48px; border-top: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600; font-size: 16px; }
 @media (min-width: 900px) { #tuiles0 { grid-template-columns: repeat(3, 1fr) !important; } }
 .tu-ic:empty { display: none; }
+.pt-partage { font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--fr); cursor: pointer; margin: 4px 0 8px; }
 </style>
 <style>
 /* Les programmes : un sujet à la fois. Accueil = la grille des sujets ; un thème = « Qui répond à quoi » puis ses questions
@@ -444,7 +445,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
         return '<td class="'+cl(c)+'"><i class="'+e+'" aria-hidden="true"></i><span class="sr">'+(e==='av'?'thème annoncé « à venir »':(e?'rien sur ce point':'une réponse'))+'</span></td>'}).join('')+'<td class="ch" aria-hidden="true">›</td></tr>'}).join('')+'</tbody></table>'+
       '<p class="legende" aria-hidden="true"><span><i></i>une réponse</span><span><i class="non"></i>rien sur ce point</span><span><i class="av"></i>thème annoncé « à venir »</span></p></div>'}
   function qb(t,k,C){var l=t.grille[k],sq=splitQ(l.q),n=t.grille.length,h;
-    h='<div class="qb" id="q-'+t.id+'-'+k+'"><p class="kick">Question '+(k+1)+' sur '+n+'</p><h3 class="qh" tabindex="-1">'+esc(ty(sq[0]))+(sq[1]?'<small>'+esc(ty(sq[1]))+'</small>':'')+'</h3>';
+    h='<div class="qb" id="q-'+t.id+'-'+k+'"><p class="kick">Question '+(k+1)+' sur '+n+'</p><h3 class="qh" tabindex="-1">'+esc(ty(sq[0]))+(sq[1]?'<small>'+esc(ty(sq[1]))+'</small>':'')+'</h3>'+btnP('q',t.id,k+1);
     if(mobile())h+=filtre(C);
     if(C.length===2){h+='<div class="ff">'+C.map(function(c){var x=l.cells[c.id];
         if(!repond(x))return '<div class="ffc vide '+cl(c)+'"><p class="nm0">'+esc(c.court)+'</p><p class="vide-t">'+(x==='avenir'?'Thème annoncé « à venir »':'Rien sur ce point dans ce qui est publié')+'</p><a class="tout-l" href="#c-'+c.id+'">Tout son programme →</a></div>';
@@ -473,7 +474,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
 
   /* ----- Un thème ----- */
   var nCartes=function(t){return t.grille.length+2};
-  function intro(t,C){return '<p class="kick">Thème '+(IDX[t.id]+1)+' sur '+D.themes.length+' · '+t.grille.length+' questions</p><h2 class="th-h" tabindex="-1">'+esc(t.titre)+'</h2><div class="go1"><button type="button" data-go="1">Première question ›</button></div>'+modeCtl()+filtre(C)+
+  function intro(t,C){return '<p class="kick">Thème '+(IDX[t.id]+1)+' sur '+D.themes.length+' · '+t.grille.length+' questions</p><h2 class="th-h" tabindex="-1">'+esc(t.titre)+'</h2>'+btnP('t',t.id,0)+'<div class="go1"><button type="button" data-go="1">Première question ›</button></div>'+modeCtl()+filtre(C)+
     (mobile()?'<details class="mx-d"><summary>Voir qui répond à quoi</summary>'+matrice(t,C)+'</details><ol class="liste-q">'+t.grille.map(function(l,k){return '<li><a href="#t-'+t.id+'/q'+(k+1)+'" data-go="'+(k+1)+'">'+esc(ty(splitQ(l.q)[0]))+' ›</a></li>'}).join('')+'</ol>':matrice(t,C))}
   function finT(t,C){return '<div class="fin" id="fin-'+t.id+'"><h3 class="fin-h" tabindex="-1">Toutes les mesures citées, par candidat</h3><p class="pg-note">Tout ce que chacun publie sur ce thème, mot pour mot, avec le lien vers sa page. Résumés écrits par Concret ; « Rien sur ce point » : aucune mesure publiée ne porte dessus.</p><div class="pg-tout">'+tout(t,C)+'</div>'+suivant(t)+'</div>'}
   function barre(t){var n=t.grille.length,p=S.pos;
@@ -496,7 +497,16 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
     var c=sec.querySelector('.carte');c.className='carte';c.style.transform='';c.innerHTML=carte(t,C);void c.offsetWidth;if(dir)c.classList.add(dir>0?'in-r':'in-l');
     if(window.pageYOffset>0)window.scrollTo({top:0,behavior:'auto'});
     if(focus){var hd=c.querySelector('.qh, .th-h, .fin-h');if(hd)hd.focus({preventScroll:true})}}
-  var hashT=function(){var t=S.t,n=TT[t].grille.length;return '#t-'+t+(S.pos===0?'':(S.pos>n?'/fin':'/q'+S.pos))};
+  var duoH=function(){return S.mode==='duo'&&S.duo.length===2?'+'+CA.map(function(c){return c.id}).filter(function(id){return S.duo.indexOf(id)>=0}).join('+'):''};
+  var hashT=function(){var t=S.t,n=TT[t].grille.length;return '#t-'+t+(S.pos===0?'':(S.pos>n?'/fin':'/q'+S.pos))+duoH()};
+  function btnP(k,id,q){return '<button type="button" class="pt-partage" data-pk="'+k+'" data-pid="'+id+'" data-pq="'+q+'">'+(k==='c'?'Partager son programme':k==='t'?'Partager ce thème':'Partager cette question')+' ↗</button>'}
+  function partagerLien(b){var k=b.dataset.pk,id=b.dataset.pid,q=+b.dataset.pq,h,ti;
+    if(k==='c'){h='#c-'+id;ti='Le programme de '+CC[id].nom+', cité mot pour mot'}
+    else{h='#t-'+id+(q?'/q'+q:'')+duoH();ti=(q?splitQ(TT[id].grille[q-1].q)[0]+' · ':'')+TT[id].titre+' : ce que proposent '+(S.mode==='duo'&&S.duo.length===2?aff().map(function(c){return c.nom}).join(' et '):'les candidats')+', cité mot pour mot'}
+    var url=location.origin+location.pathname+h;
+    var ok=function(t){var o=b.textContent;b.textContent=t;setTimeout(function(){b.textContent=o},2000)};
+    if(navigator.share){navigator.share({title:ti+' · Concret',text:ti,url:url}).catch(function(){});return}
+    if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){ok('Lien copié ✓')},function(){window.prompt('Copier le lien :',url)});else window.prompt('Copier le lien :',url)}
   function aller(p,dir,focus){var t=TT[S.t];if(p<0||p>=nCartes(t))return;S.pos=p;
     try{history.replaceState(history.state,'',hashT())}catch(e){}
     if(mobile())majCarte(dir,focus!==false);
@@ -515,7 +525,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
         (n?'<details class="ca-tout '+cl(c)+'" data-c="'+c.id+'" data-th="'+t.id+'"><summary>Toutes ses mesures citées</summary><div class="pg-mes"></div></details>':'<p class="pg-vide">'+(ann?'Ce thème est annoncé « à venir » dans le projet du candidat.':'Pas de proposition sur ce thème dans ce qui est publié.')+'</p>')+
         '<a class="lien-th" href="#t-'+t.id+'">'+esc(t.court)+' : tous les candidats →</a></section>'}).join('');
     el.innerHTML='<div class="lay">'+side(D.themes[0].id,'ca')+'<section class="col pt-ca '+cl(c)+'" id="c-'+c.id+'"><a class="retour" id="ca-retour" href="#sujets">‹ Retour</a>'+
-      '<header class="ca-hd"><p class="kick">Le programme de</p><h2 class="ca-h" tabindex="-1">'+esc(c.nom)+'</h2><p class="ca-p">'+esc(c.parti)+'</p><p class="ca-et"><b>'+esc(c.niveau)+'</b> · '+esc(c.etat)+'</p><p><a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.programme)+' ↗</a></p></header>'+
+      '<header class="ca-hd"><p class="kick">Le programme de</p><h2 class="ca-h" tabindex="-1">'+esc(c.nom)+'</h2>'+btnP('c',c.id,0)+'<p class="ca-p">'+esc(c.parti)+'</p><p class="ca-et"><b>'+esc(c.niveau)+'</b> · '+esc(c.etat)+'</p><p><a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.programme)+' ↗</a></p></header>'+
       '<p class="ca-intro">Ses réponses dans les résumés de Concret, thème par thème. Toucher une réponse ouvre la citation mot pour mot.</p>'+nav+th+'</section></div>'}
   var espion=0;
   function suivreCa(){if(S.vue!=='ca')return;var lim=navh()+(mobile()?60:20)+10,cur=D.themes[0].id;
@@ -528,6 +538,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   /* ----- Adresses : #t-<thème>[/q<n>|/fin], #c-<candidat>, sinon l'accueil ----- */
   function route(){var h=decodeURIComponent(location.hash.slice(1)),m,prev=S.vue;
     if((m=h.match(/^m-([a-z]+)-/))&&TT[m[1]])h='t-'+m[1];
+    var dm=h.match(/^(t-[a-z]+(?:\/(?:q\d+|fin))?)\+([a-z]+)\+([a-z]+)$/);if(dm&&CC[dm[2]]&&CC[dm[3]]&&dm[2]!==dm[3]){S.mode='duo';S.duo=[dm[2],dm[3]];h=dm[1]}
     if((m=h.match(/^t-([a-z]+)(?:\/(q(\d+)|fin))?$/))&&TT[m[1]]){var t=TT[m[1]],n=t.grille.length,p=m[2]==='fin'?n+1:(m[3]?Math.min(n,Math.max(1,+m[3])):0);
       var meme=prev==='th'&&S.t===m[1];S.vue='th';S.t=m[1];S.dernierT=m[1];S.pos=p;montrer('th');
       if(meme&&mobile())majCarte(0,false);else{vueTheme();
@@ -550,6 +561,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   /* ----- Touchers ----- */
   function redessiner(){var y=window.pageYOffset;if(S.vue==='th'){vueTheme();window.scrollTo({top:y,behavior:'auto'})}}
   $('pg-main').addEventListener('click',function(e){var b;
+    if((b=e.target.closest('.pt-partage'))){partagerLien(b);return}
     if((b=e.target.closest('[data-go]'))&&S.vue==='th'){e.preventDefault();var p=+b.dataset.go;aller(p,p>S.pos?1:(p<S.pos?-1:0),true);return}
     if((b=e.target.closest('[data-mode]'))){S.mode=b.dataset.mode;if(S.mode==='duo'&&S.duo.length>2)S.duo=S.duo.slice(0,2);garder();redessiner();var f=document.querySelector('#v-th [data-mode="'+S.mode+'"]');if(f)f.focus({preventScroll:true});return}
     if((b=e.target.closest('[data-duo]'))){var id=b.dataset.duo,k=S.duo.indexOf(id);if(k>=0)S.duo.splice(k,1);else{S.duo.push(id);if(S.duo.length>2)S.duo.shift()}
