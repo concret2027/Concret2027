@@ -153,7 +153,7 @@ function carte(o) {
     PG.candidats.forEach(function (a, i) { PG.candidats.slice(i + 1).forEach(function (b) {
       var id = a.id + '-' + b.id, ab = '+' + a.id + '+' + b.id, ca = function (c) { return c.nom.replace(/^(Jean-Luc|Gabriel|Nicolas|David|Édouard|Bruno|Dominique de|Raphaël) /, ''); };
       cartes.push({ f: 'programmes-' + id, kick: 'Les programmes 2027 · face à face', titre: ca(a) + ' · ' + ca(b), titreH: '<span style="color:' + a.col + '">' + esc(ca(a)) + '</span> <span style="color:#9a9ca3">·</span> <span style="color:' + b.col + '">' + esc(ca(b)) + '</span>', sous: 'Retraites, impôts, santé, école, sécurité… : leurs propositions thème par thème, citées mot pour mot avec leur source.', bx: { duo: [a, b] }, adresse: 'concret2027.fr/programmes', pied: pied });
-      liens.push({ id: id, h: 't-' + PG.themes[0].id + ab, suf: ab, t: a.nom + ' et ' + b.nom + ' : les programmes face à face', d: 'Thème par thème, les propositions de ' + a.nom + ' et de ' + b.nom + ', citées mot pour mot avec leur source. Aucune note, aucun classement.', alt: ca(a) + ' et ' + ca(b) + ' : les programmes face à face' });
+      liens.push({ id: id, h: 'f-' + id, suf: ab, t: a.nom + ' et ' + b.nom + ' : les programmes face à face', d: 'Thème par thème, les propositions de ' + a.nom + ' et de ' + b.nom + ', citées mot pour mot avec leur source. Aucune note, aucun classement.', alt: ca(a) + ' et ' + ca(b) + ' : les programmes face à face' });
     }); });
     var ecrites = 0;
     liens.forEach(function (l) {
@@ -165,7 +165,7 @@ function carte(o) {
         '<meta property="og:image" content="https://concret2027.fr/donnees/apercu/programmes-' + l.id + '.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n' +
         '<meta property="og:image:alt" content="' + a(l.alt) + '">\n<meta name="twitter:card" content="summary_large_image">\n' +
         '<link rel="canonical" href="https://concret2027.fr/programmes/">\n<meta http-equiv="refresh" content="0; url=/programmes/#' + l.h + '">\n' +
-        '<script>var h = location.hash;location.replace(\'/programmes/\' + (' + (l.suf ? '/^#t-[a-z]+(\\/(q\\d+|fin))?' + l.suf.replace(/\+/g, '\\+') + '$/' : '/^#[ct]-' + l.id + '\\b/') + '.test(h) ? h : \'#' + l.h + '\'))</script>\n</head>\n<body>\n<p><a href="/programmes/#' + l.h + '">' + esc(l.t) + '</a></p>\n</body>\n</html>\n';
+        '<script>var h = location.hash;location.replace(\'/programmes/\' + (' + (l.suf ? '/^#(f-' + l.id + '|t-[a-z]+(\\/(q\\d+|fin))?' + l.suf.replace(/\+/g, '\\+') + ')$/' : '/^#[ct]-' + l.id + '\\b/') + '.test(h) ? h : \'#' + l.h + '\'))</script>\n</head>\n<body>\n<p><a href="/programmes/#' + l.h + '">' + esc(l.t) + '</a></p>\n</body>\n</html>\n';
       var d = path.join(ROOT, 'programmes', l.id), f = path.join(d, 'index.html');
       if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== html) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, html); ecrites++; }
     });

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="b1b0af68026d">
+<meta name="concret-version" content="fbb0acd3afbc">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -340,6 +340,14 @@ main#pg-main { display: block; min-width: 0; }
 @media (min-width: 1000px) { .ca-nav { display: none; } }
 .ca-th { padding-top: 28px; scroll-margin-top: calc(var(--navh, 44px) + 70px); }
 @media (min-width: 1000px) { .ca-th { scroll-margin-top: calc(var(--navh, 44px) + 14px); } }
+.fa-hd { margin: 6px 0 8px; }
+.fa-h { font-family: var(--serif); font-weight: 500; font-size: clamp(32px, 8.5vw, 46px); line-height: 1.05; margin: 2px 0 12px; }
+.fa-h span { color: var(--cc); }
+.fa-h small { font-family: var(--sans, inherit); font-size: 17px; color: var(--muted); font-weight: 500; }
+.fq { margin-top: 18px; }
+.fq h4 { font-size: 15.5px; font-weight: 700; margin: 0; }
+.fq .ff { margin-top: 8px; }
+a.cmp { display: inline-flex; align-items: center; text-decoration: none; }
 .ca-th > h3 { font-family: var(--serif); font-weight: 500; font-size: 28px; line-height: 1.1; margin: 0; }
 .ca-th .rep { margin-top: 10px; }
 .ca-tout { border-bottom: 1px solid var(--line); }
@@ -432,7 +440,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   function faDessin(){$('fa-duo').innerHTML=CA.map(function(c){return '<button type="button" class="'+cl(c)+'" data-fa="'+c.id+'" aria-pressed="'+(FA.indexOf(c.id)>=0)+'">'+esc(c.court)+'</button>'}).join('');
     var ok=FA.length===2,n=CA.filter(function(c){return FA.indexOf(c.id)>=0}).map(function(c){return c.court});
     $('fa-hint').textContent=ok?'Deux candidats, dans l’ordre alphabétique. Toucher un troisième remplace le premier choisi.':'Choisissez deux candidats pour comparer leurs propositions, thème par thème'+(FA.length?' (1 sur 2).':'.');
-    $('fa-act').hidden=!ok;$('fa-act').innerHTML=ok?'<a class="fa-go" href="#t-'+D.themes[0].id+'+'+FA.join('+')+'">Comparer '+esc(n[0])+' et '+esc(n[1])+' ›</a>'+btnP('d',D.themes[0].id,0):''}
+    $('fa-act').hidden=!ok;$('fa-act').innerHTML=ok?'<a class="fa-go" href="#f-'+FA.join('-')+'">Comparer '+esc(n[0])+' et '+esc(n[1])+' ›</a>'+btnP('d',D.themes[0].id,0):''}
   $('fa-duo').addEventListener('click',function(e){var b=e.target.closest('[data-fa]');if(!b)return;var id=b.dataset.fa,k=FA.indexOf(id);
     if(k>=0)FA.splice(k,1);else{FA.push(id);if(FA.length>2)FA.shift()}
     var ordre=FA.slice();FA=CA.map(function(c){return c.id}).filter(function(x){return ordre.indexOf(x)>=0});
@@ -479,7 +487,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
     if(S.mode!=='duo')return '';
     return '<div class="pick"><p class="pick-t">Choisissez deux candidats <span>('+S.duo.length+' sur 2)</span></p><div class="duo" role="group" aria-label="Choisir deux candidats">'+CA.map(function(c){return '<button type="button" class="'+cl(c)+'" data-duo="'+c.id+'" aria-pressed="'+(S.duo.indexOf(c.id)>=0)+'">'+esc(c.court)+'</button>'}).join('')+'</div><button type="button" class="pg-tous" data-annule="1">Annuler</button></div>'}
   function actions(t){var d2=S.mode==='duo'&&S.duo.length===2;
-    return '<div class="act">'+(d2?btnP('t',t.id,0)+'<button type="button" class="pg-tous">Revenir aux '+CA.length+'</button>':(S.mode==='duo'?'':'<button type="button" class="cmp" data-mode="duo">Comparer deux candidats</button>')+btnP('t',t.id,0))+'</div>'}
+    return '<div class="act">'+(d2?'<a class="cmp" href="#f-'+S.duo.join('-')+'">Tous les thèmes en face à face ›</a>'+btnP('t',t.id,0)+'<button type="button" class="pg-tous">Revenir aux '+CA.length+'</button>':(S.mode==='duo'?'':'<button type="button" class="cmp" data-mode="duo">Comparer deux candidats</button>')+btnP('t',t.id,0))+'</div>'}
   function filtre(C){return C.length<CA.length?'<p class="pg-filtre">'+nomsDuo()+'<span class="a">·</span><button type="button" class="pg-tous">Voir les '+CA.length+'</button></p>':''}
   function matrice(t,C){var d2=C.length<=2;
     return '<div class="mx-c"><h3 class="mx-t" id="mx-'+t.id+'">Qui répond à quoi</h3><table class="mx'+(d2?' d2':'')+'" aria-labelledby="mx-'+t.id+'"><colgroup><col class="q">'+C.map(function(){return '<col>'}).join('')+'<col class="ch"></colgroup><thead><tr><th scope="col"><span class="sr">Question</span></th>'+C.map(function(c){return '<th scope="col" class="'+cl(c)+'"><span class="vn">'+esc(c.court)+'</span></th>'}).join('')+'<td aria-hidden="true"></td></tr></thead><tbody>'+
@@ -572,6 +580,21 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
     el.innerHTML='<div class="lay">'+side(D.themes[0].id,'ca')+'<section class="col pt-ca '+cl(c)+'" id="c-'+c.id+'"><a class="retour" id="ca-retour" href="#sujets">‹ Retour</a>'+
       '<header class="ca-hd"><p class="kick">Le programme de</p><h2 class="ca-h" tabindex="-1">'+esc(c.nom)+'</h2>'+btnP('c',c.id,0)+'<p class="ca-p">'+esc(c.parti)+'</p><p class="ca-et"><b>'+esc(c.niveau)+'</b> · '+esc(c.etat)+'</p><p><a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.programme)+' ↗</a></p></header>'+
       '<p class="ca-intro">Ses réponses dans les résumés de Concret, thème par thème. Toucher une réponse ouvre la citation mot pour mot.</p>'+nav+th+'</section></div>'}
+  function vueFace(){var C=S.f.map(function(id){return CC[id]}),el=$('v-ca'),pr=S.f.join('-');document.title=C[0].court+' face à '+C[1].court+' · Les programmes · Concret';
+    var nav='<nav class="ca-nav" aria-label="Les thèmes">'+D.themes.map(function(t,i){return '<a href="#cv-'+t.id+'" data-cv="'+t.id+'"'+(i===0?' aria-current="true"':'')+'>'+esc(t.court)+'</a>'}).join('')+'</nav>';
+    var th=D.themes.map(function(t){var vides=[],h='';
+      t.grille.forEach(function(l,k){var sq=splitQ(l.q),r=C.map(function(c){return repond(l.cells[c.id])});
+        if(!r[0]&&!r[1]){vides.push(ty(sq[0]));return}
+        h+='<div class="fq"><h4>'+esc(ty(sq[0]))+'</h4><div class="ff">'+C.map(function(c,i){var x=l.cells[c.id];
+          if(!r[i])return '<div class="ffc vide '+cl(c)+'"><p class="nm0">'+esc(c.court)+'</p><p class="vide-t">'+(x==='avenir'?'Thème annoncé « à venir »':'Rien sur ce point dans ce qui est publié')+'</p></div>';
+          return '<div class="ffc '+cl(c)+'"><ul class="rep">'+rep(t,k,c,esc(c.court),'fa')+'</ul></div>'}).join('')+'</div></div>'});
+      return '<section class="ca-th" id="cv-'+t.id+'" aria-labelledby="cvh-'+t.id+'"><h3 id="cvh-'+t.id+'">'+esc(t.titre)+'</h3>'+h+
+        (vides.length?'<p class="abs"><b>Rien chez l’un ni l’autre</b> dans ce qui est publié : '+esc(vides.join(', '))+'</p>':'')+
+        '<a class="lien-th" href="#t-'+t.id+'">'+esc(t.court)+' : toutes leurs mesures citées →</a></section>'}).join('');
+    el.innerHTML='<div class="lay">'+side(D.themes[0].id,'ca')+'<section class="col pt-fa" id="f-'+pr+'"><a class="retour" id="ca-retour" href="#face">‹ Retour</a>'+
+      '<header class="fa-hd"><p class="kick">Face à face · '+D.themes.length+' thèmes</p><h2 class="ca-h fa-h" tabindex="-1">'+C.map(function(c){return '<span class="'+cl(c)+'">'+esc(c.court)+'</span>'}).join(' <small>face à</small> ')+'</h2>'+
+      '<div class="act">'+btnP('d',D.themes[0].id,0)+'<a class="pg-tous" href="#face">Changer de candidats</a></div></header>'+
+      '<p class="ca-intro">Leurs réponses dans les résumés de Concret, thème par thème. Toucher une réponse ouvre la citation mot pour mot.</p>'+nav+th+'</section></div>'}
   var espion=0;
   function suivreCa(){if(S.vue!=='ca')return;var lim=navh()+(mobile()?60:20)+10,cur=D.themes[0].id;
     D.themes.forEach(function(t){var e=$('cv-'+t.id);if(e&&e.getBoundingClientRect().top<=lim)cur=t.id});
@@ -590,6 +613,8 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
         if(mobile()||p===0){var sec0=$('t-'+m[1]);window.scrollTo({top:mobile()||!sec0?0:Math.max(0,sec0.getBoundingClientRect().top+window.pageYOffset-navh()-12),behavior:'auto'});var hd=document.querySelector('#v-th .th-h, #v-th .qh, #v-th .fin-h');if(hd&&prev!=='load')hd.focus({preventScroll:true})}
         else setTimeout(function(){aller(p,0,true)},30)}
       return}
+    if((m=h.match(/^f-([a-z]+)-([a-z]+)$/))&&CC[m[1]]&&CC[m[2]]&&m[1]!==m[2]){S.depuis=prev!=='load';S.vue='ca';S.f=CA.map(function(c){return c.id}).filter(function(x){return x===m[1]||x===m[2]});S.mode='duo';S.duo=S.f.slice();garder();montrer('ca');vueFace();window.scrollTo({top:0,behavior:'auto'});
+      var hf=document.querySelector('#v-ca .ca-h');if(hf&&prev!=='load')hf.focus({preventScroll:true});return}
     if((m=h.match(/^c-([a-z]+)$/))&&CC[m[1]]){S.depuis=prev!=='load';S.vue='ca';S.c=m[1];montrer('ca');vueCand();window.scrollTo({top:0,behavior:'auto'});
       var hc=document.querySelector('#v-ca .ca-h');if(hc&&prev!=='load')hc.focus({preventScroll:true});return}
     S.vue='acc';montrer('acc');FA=S.mode==='duo'&&S.duo.length===2?S.duo.slice():[];faDessin();document.title='Les programmes · Concret';
