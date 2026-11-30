@@ -46,11 +46,11 @@ function carte(o) {
     '.cd{flex:1;display:grid;grid-template-columns:repeat(' + (o.cands && o.cands.length > 6 ? 3 : 2) + ',1fr);gap:12px 14px;align-content:center}.c{background:#fff;border:2px solid #e2e2dc;border-left-width:10px;border-radius:18px;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}.c span{font-size:' + (o.cands && o.cands.length > 6 ? 27 : 34) + 'px;font-weight:700;line-height:1.15}.c span small{display:block;font-size:18px;font-weight:500;color:#62646d}.c b{font-family:Newsreader,serif;font-size:44px;font-weight:500;white-space:nowrap}.c b small{font-size:22px;color:#62646d;font-family:"Inter Tight",sans-serif}' +
     (o.kick ? '.k{font-size:26px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#62646d;margin-top:18px}' + '.t{font-family:Newsreader,serif;font-weight:500;letter-spacing:-.005em;margin-top:0}' + (o.col ? '.t{font-size:' + (o.titre.length > 16 ? 86 : 104) + 'px;white-space:nowrap;color:' + o.col + '}' : '') +
     '.bx{flex:1;display:flex;flex-direction:column;justify-content:center;gap:26px;padding-bottom:10px}.et2{border-left:10px solid ' + (o.col || '#2f5bd3') + ';padding:4px 0 4px 24px;font-size:34px;line-height:1.3}.et2 b{font-weight:700}.ph{font-size:30px;line-height:1.35;color:#1c1d22;max-width:1000px}' +
-    '.ch{display:flex;flex-wrap:wrap;gap:12px}.ch span{background:#fff;border:2px solid #e2e2dc;border-radius:999px;padding:10px 22px;font-size:28px;font-weight:600}' : '') +
+    '.du{display:grid;grid-template-columns:1fr 1fr;gap:24px}.du .et2{font-size:27px}' + (o.titreH ? '.t{font-size:' + (o.titre.length > 22 ? 76 : 96) + 'px;white-space:nowrap}' : '') + '.ch{display:flex;flex-wrap:wrap;gap:12px}.ch span{background:#fff;border:2px solid #e2e2dc;border-radius:999px;padding:10px 22px;font-size:28px;font-weight:600}' : '') +
     '.f{font-size:23px;color:#62646d}</style></head><body>' +
     '<div class="top"><span class="brand">Concret</span><span class="adr">' + esc(o.adresse) + '</span></div>' +
-    (o.kick ? '<div class="k">' + esc(o.kick) + '</div>' : '') + '<div class="t">' + esc(o.titre) + '</div><div class="s">' + esc(o.sous) + '</div>' +
-    (o.bx ? '<div class="bx">' + (o.bx.etat ? '<div class="et2">' + o.bx.etat + '</div>' : '') + (o.bx.phrase ? '<div class="ph">' + esc(o.bx.phrase) + '</div>' : '') + (o.bx.chips ? '<div class="ch">' + o.bx.chips.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</div>' : '') +
+    (o.kick ? '<div class="k">' + esc(o.kick) + '</div>' : '') + '<div class="t">' + (o.titreH || esc(o.titre)) + '</div><div class="s">' + esc(o.sous) + '</div>' +
+    (o.bx ? '<div class="bx">' + (o.bx.etat ? '<div class="et2">' + o.bx.etat + '</div>' : '') + (o.bx.phrase ? '<div class="ph">' + esc(o.bx.phrase) + '</div>' : '') + (o.bx.duo ? '<div class="du">' + o.bx.duo.map(function (c) { return '<div class="et2" style="border-left-color:' + c.col + '"><span style="color:' + c.col + ';font-weight:700">' + esc(c.nom) + '</span><br><b>' + esc(c.niveau) + '</b> · ' + esc(c.etat) + '</div>'; }).join('') + '</div>' : '') + (o.bx.chips ? '<div class="ch">' + o.bx.chips.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</div>' : '') +
     (o.bx ? '<div>' : '<div class="mid">') + (o.n ? '<div class="gauche"><div class="n">' + esc(o.n[0]) + '<small>' + esc(o.n[1]) + '</small></div><div class="nt">' + esc(o.nt) + '</div></div>' : '') +
     (o.pres ? '<div class="pres">' + o.pres.map(function (p) { return '<div class="p ' + cl(p.v) + '"><span>' + esc(p.n) + '</span><b>' + nf(p.v) + '</b><i style="width:' + (p.v == null ? 0 : 5 * p.v) + '%"></i></div>'; }).join('') + '</div>' : '') +
     (o.missions ? '<div class="mi">' + o.missions.map(function (m) { return '<div class="mm"><span>' + esc(m.l) + '</span><b>' + m.n + '<small>/' + m.t + '</small></b><i><u style="width:' + Math.round(100 * m.n / m.t) + '%"></u></i></div>'; }).join('') + '</div>' : '') +
@@ -149,6 +149,12 @@ function carte(o) {
       cartes.push({ f: 'programmes-' + t.id, kick: 'Les programmes 2027', titre: t.titre, sous: 'Ce que proposent ' + listeN + ', cité mot pour mot', bx: { chips: qs }, adresse: 'concret2027.fr/programmes', pied: pied });
       liens.push({ id: t.id, h: 't-' + t.id, t: t.titre + ' : ce que proposent les candidats', d: qs.join(', ') + ' : ce que proposent ' + listeN + ', cité mot pour mot avec sa source. Aucune note, aucun classement.', alt: t.titre + ' : les questions comparées' });
     });
+    // Face à face : une adresse par paire de candidats (ordre de la page), qui s'ouvre sur le premier thème avec les deux seuls.
+    PG.candidats.forEach(function (a, i) { PG.candidats.slice(i + 1).forEach(function (b) {
+      var id = a.id + '-' + b.id, ab = '+' + a.id + '+' + b.id, ca = function (c) { return c.nom.replace(/^(Jean-Luc|Gabriel|Nicolas|David|Édouard|Bruno|Dominique de|Raphaël) /, ''); };
+      cartes.push({ f: 'programmes-' + id, kick: 'Les programmes 2027 · face à face', titre: ca(a) + ' · ' + ca(b), titreH: '<span style="color:' + a.col + '">' + esc(ca(a)) + '</span> <span style="color:#9a9ca3">·</span> <span style="color:' + b.col + '">' + esc(ca(b)) + '</span>', sous: 'Retraites, impôts, santé, école, sécurité… : leurs propositions thème par thème, citées mot pour mot avec leur source.', bx: { duo: [a, b] }, adresse: 'concret2027.fr/programmes', pied: pied });
+      liens.push({ id: id, h: 't-' + PG.themes[0].id + ab, suf: ab, t: a.nom + ' et ' + b.nom + ' : les programmes face à face', d: 'Thème par thème, les propositions de ' + a.nom + ' et de ' + b.nom + ', citées mot pour mot avec leur source. Aucune note, aucun classement.', alt: ca(a) + ' et ' + ca(b) + ' : les programmes face à face' });
+    }); });
     var ecrites = 0;
     liens.forEach(function (l) {
       var u = 'https://concret2027.fr/programmes/' + l.id + '/', a = function (x) { return esc(x).replace(/"/g, '&quot;'); };
@@ -159,7 +165,7 @@ function carte(o) {
         '<meta property="og:image" content="https://concret2027.fr/donnees/apercu/programmes-' + l.id + '.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n' +
         '<meta property="og:image:alt" content="' + a(l.alt) + '">\n<meta name="twitter:card" content="summary_large_image">\n' +
         '<link rel="canonical" href="https://concret2027.fr/programmes/">\n<meta http-equiv="refresh" content="0; url=/programmes/#' + l.h + '">\n' +
-        '<script>location.replace(\'/programmes/\' + (/^#[ct]-' + l.id + '\\b/.test(location.hash) ? location.hash : \'#' + l.h + '\'))</script>\n</head>\n<body>\n<p><a href="/programmes/#' + l.h + '">' + esc(l.t) + '</a></p>\n</body>\n</html>\n';
+        '<script>var h = location.hash;location.replace(\'/programmes/\' + (' + (l.suf ? '/^#t-[a-z]+(\\/(q\\d+|fin))?' + l.suf.replace(/\+/g, '\\+') + '$/' : '/^#[ct]-' + l.id + '\\b/') + '.test(h) ? h : \'#' + l.h + '\'))</script>\n</head>\n<body>\n<p><a href="/programmes/#' + l.h + '">' + esc(l.t) + '</a></p>\n</body>\n</html>\n';
       var d = path.join(ROOT, 'programmes', l.id), f = path.join(d, 'index.html');
       if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== html) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, html); ecrites++; }
     });
