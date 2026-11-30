@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="52207c72d22e">
+<meta name="concret-version" content="4a4a410b9675">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -503,7 +503,7 @@ fetch('/donnees/programmes.json').then(function(r){return r.json()}).then(functi
   function partagerLien(b){var k=b.dataset.pk,id=b.dataset.pid,q=+b.dataset.pq,h,ti;
     if(k==='c'){h='#c-'+id;ti='Le programme de '+CC[id].nom+', cité mot pour mot'}
     else{h='#t-'+id+(q?'/q'+q:'')+duoH();ti=(q?splitQ(TT[id].grille[q-1].q)[0]+' · ':'')+TT[id].titre+' : ce que proposent '+(S.mode==='duo'&&S.duo.length===2?aff().map(function(c){return c.nom}).join(' et '):'les candidats')+', cité mot pour mot'}
-    var url=location.origin+location.pathname+h;
+    var url=location.origin+'/programmes/'+id+'/'+(k==='c'||(!q&&!duoH())?'':h);
     var ok=function(t){var o=b.textContent;b.textContent=t;setTimeout(function(){b.textContent=o},2000)};
     if(navigator.share){navigator.share({title:ti+' · Concret',text:ti,url:url}).catch(function(){});return}
     if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){ok('Lien copié ✓')},function(){window.prompt('Copier le lien :',url)});else window.prompt('Copier le lien :',url)}

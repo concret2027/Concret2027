@@ -44,10 +44,14 @@ function carte(o) {
     '.mm span{font-size:22px;color:#62646d;font-weight:600;line-height:1.15;min-height:52px}.mm b{font-family:Newsreader,serif;font-size:54px;font-weight:500;line-height:1}.mm b small{font-size:28px;color:#62646d}' +
     '.mm i{display:block;height:8px;border-radius:4px;background:#e8e8e2;position:relative;overflow:hidden}.mm i u{position:absolute;left:0;top:0;bottom:0;background:#2f5bd3;border-radius:4px}' +
     '.cd{flex:1;display:grid;grid-template-columns:repeat(' + (o.cands && o.cands.length > 6 ? 3 : 2) + ',1fr);gap:12px 14px;align-content:center}.c{background:#fff;border:2px solid #e2e2dc;border-left-width:10px;border-radius:18px;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}.c span{font-size:' + (o.cands && o.cands.length > 6 ? 27 : 34) + 'px;font-weight:700;line-height:1.15}.c span small{display:block;font-size:18px;font-weight:500;color:#62646d}.c b{font-family:Newsreader,serif;font-size:44px;font-weight:500;white-space:nowrap}.c b small{font-size:22px;color:#62646d;font-family:"Inter Tight",sans-serif}' +
+    (o.kick ? '.k{font-size:26px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#62646d;margin-top:18px}' + '.t{font-family:Newsreader,serif;font-weight:500;letter-spacing:-.005em;margin-top:0}' + (o.col ? '.t{font-size:' + (o.titre.length > 16 ? 86 : 104) + 'px;white-space:nowrap;color:' + o.col + '}' : '') +
+    '.bx{flex:1;display:flex;flex-direction:column;justify-content:center;gap:26px;padding-bottom:10px}.et2{border-left:10px solid ' + (o.col || '#2f5bd3') + ';padding:4px 0 4px 24px;font-size:34px;line-height:1.3}.et2 b{font-weight:700}.ph{font-size:30px;line-height:1.35;color:#1c1d22;max-width:1000px}' +
+    '.ch{display:flex;flex-wrap:wrap;gap:12px}.ch span{background:#fff;border:2px solid #e2e2dc;border-radius:999px;padding:10px 22px;font-size:28px;font-weight:600}' : '') +
     '.f{font-size:23px;color:#62646d}</style></head><body>' +
     '<div class="top"><span class="brand">Concret</span><span class="adr">' + esc(o.adresse) + '</span></div>' +
-    '<div class="t">' + esc(o.titre) + '</div><div class="s">' + esc(o.sous) + '</div>' +
-    '<div class="mid">' + (o.n ? '<div class="gauche"><div class="n">' + esc(o.n[0]) + '<small>' + esc(o.n[1]) + '</small></div><div class="nt">' + esc(o.nt) + '</div></div>' : '') +
+    (o.kick ? '<div class="k">' + esc(o.kick) + '</div>' : '') + '<div class="t">' + esc(o.titre) + '</div><div class="s">' + esc(o.sous) + '</div>' +
+    (o.bx ? '<div class="bx">' + (o.bx.etat ? '<div class="et2">' + o.bx.etat + '</div>' : '') + (o.bx.phrase ? '<div class="ph">' + esc(o.bx.phrase) + '</div>' : '') + (o.bx.chips ? '<div class="ch">' + o.bx.chips.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</div>' : '') +
+    (o.bx ? '<div>' : '<div class="mid">') + (o.n ? '<div class="gauche"><div class="n">' + esc(o.n[0]) + '<small>' + esc(o.n[1]) + '</small></div><div class="nt">' + esc(o.nt) + '</div></div>' : '') +
     (o.pres ? '<div class="pres">' + o.pres.map(function (p) { return '<div class="p ' + cl(p.v) + '"><span>' + esc(p.n) + '</span><b>' + nf(p.v) + '</b><i style="width:' + (p.v == null ? 0 : 5 * p.v) + '%"></i></div>'; }).join('') + '</div>' : '') +
     (o.missions ? '<div class="mi">' + o.missions.map(function (m) { return '<div class="mm"><span>' + esc(m.l) + '</span><b>' + m.n + '<small>/' + m.t + '</small></b><i><u style="width:' + Math.round(100 * m.n / m.t) + '%"></u></i></div>'; }).join('') + '</div>' : '') +
     (o.quiz ? '<div class="qz"><div class="qq">' + esc(o.quiz.q) + '</div><div class="qo">' + o.quiz.o.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' : '') +
@@ -128,6 +132,38 @@ function carte(o) {
   if (fs.existsSync(PGF)) {
     var PG = JSON.parse(fs.readFileSync(PGF, 'utf8'));
     cartes.push({ f: 'programmes', titre: 'Les programmes, thème par thème', sous: 'Retraites, SMIC, loyers, droit du sol… : ce que propose chacun, cité mot pour mot.  Lu le ' + new Date(PG.maj + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.', cands: PG.candidats.map(function (c) { return { n: c.nom, p: c.niveau + ' · ' + c.etat, col: c.col }; }).concat((PG.vus || []).map(function (v) { return { n: v.nom, p: v.etat, col: '#b9bbc2', abs: true }; })).sort(function (a, b) { var k = function (n) { return n.replace(/^(Jean-Luc|Gabriel|Nicolas|David|Édouard|Bruno|Dominique de|Raphaël|Marine) /, ''); }; return k(a.n).localeCompare(k(b.n), 'fr'); }), adresse: 'concret2027.fr/programmes', pied: '' });
+    // Une carte et une adresse par candidat et par thème (concret2027.fr/programmes/lisnard/) : c'est ce lien que partagent
+    // les boutons « Partager » de la page, pour que l'aperçu (WhatsApp, X…) montre le candidat ou le thème partagé.
+    // La page de l'adresse ne contient que l'aperçu et renvoie aussitôt vers la page des programmes, au bon endroit.
+    var lu = 'Lu le ' + new Date(PG.maj + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    var pied = 'Aucune note, aucun classement · ' + lu;
+    var noms = PG.candidats.map(function (c) { return c.nom.replace(/^(Jean-Luc|Gabriel|Nicolas|David|Édouard|Bruno|Dominique de|Raphaël) /, ''); }).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    var listeN = noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1];
+    var liens = [];
+    PG.candidats.forEach(function (c) {
+      cartes.push({ f: 'programmes-' + c.id, kick: 'Le programme de', titre: c.nom, col: c.col, sous: c.parti, bx: { etat: '<b>' + esc(c.niveau) + '</b> · ' + esc(c.etat), phrase: 'Retraites, impôts, santé, école, sécurité… : ses propositions thème par thème, chacune citée mot pour mot avec le lien vers sa source.' }, adresse: 'concret2027.fr/programmes', pied: pied });
+      liens.push({ id: c.id, h: 'c-' + c.id, t: 'Le programme de ' + c.nom, d: c.niveau + ' (' + c.etat + '). Ses propositions thème par thème, citées mot pour mot avec leur source. Aucune note, aucun classement.', alt: 'Le programme de ' + c.nom + ' : ' + c.niveau.toLowerCase() });
+    });
+    PG.themes.forEach(function (t) {
+      var qs = t.grille.map(function (l) { var m = l.q.match(/^(.*?)\s*\(([^()]+)\)\s*$/); return m ? m[1] : l.q; });
+      cartes.push({ f: 'programmes-' + t.id, kick: 'Les programmes 2027', titre: t.titre, sous: 'Ce que proposent ' + listeN + ', cité mot pour mot', bx: { chips: qs }, adresse: 'concret2027.fr/programmes', pied: pied });
+      liens.push({ id: t.id, h: 't-' + t.id, t: t.titre + ' : ce que proposent les candidats', d: qs.join(', ') + ' : ce que proposent ' + listeN + ', cité mot pour mot avec sa source. Aucune note, aucun classement.', alt: t.titre + ' : les questions comparées' });
+    });
+    var ecrites = 0;
+    liens.forEach(function (l) {
+      var u = 'https://concret2027.fr/programmes/' + l.id + '/', a = function (x) { return esc(x).replace(/"/g, '&quot;'); };
+      var html = '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+        '<title>' + esc(l.t) + ' · Concret</title>\n<meta name="robots" content="noindex">\n<meta name="description" content="' + a(l.d) + '">\n' +
+        '<meta property="og:title" content="' + a(l.t) + '">\n<meta property="og:description" content="' + a(l.d) + '">\n<meta property="og:url" content="' + u + '">\n' +
+        '<meta property="og:site_name" content="Concret">\n<meta property="og:type" content="website">\n<meta property="og:locale" content="fr_FR">\n' +
+        '<meta property="og:image" content="https://concret2027.fr/donnees/apercu/programmes-' + l.id + '.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n' +
+        '<meta property="og:image:alt" content="' + a(l.alt) + '">\n<meta name="twitter:card" content="summary_large_image">\n' +
+        '<link rel="canonical" href="https://concret2027.fr/programmes/">\n<meta http-equiv="refresh" content="0; url=/programmes/#' + l.h + '">\n' +
+        '<script>location.replace(\'/programmes/\' + (/^#[ct]-' + l.id + '\\b/.test(location.hash) ? location.hash : \'#' + l.h + '\'))</script>\n</head>\n<body>\n<p><a href="/programmes/#' + l.h + '">' + esc(l.t) + '</a></p>\n</body>\n</html>\n';
+      var d = path.join(ROOT, 'programmes', l.id), f = path.join(d, 'index.html');
+      if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== html) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, html); ecrites++; }
+    });
+    if (ecrites) console.log('Programmes : ' + ecrites + ' adresse(s) de partage écrite(s)');
   }
   if (fs.existsSync(path.join(ROOT, 'application', 'index.html'))) cartes.push({ f: 'application', titre: 'Concret sur l\'écran d\'accueil', sous: 'Une icône, comme une application, sur téléphone et ordinateur : rien à télécharger', etapes: [['iPhone, dans Safari', 'Partager (ou ⋯ → Partager) → Sur l\'écran d\'accueil → Ajouter'], ['Android, dans Chrome', '⋮ → Ajouter à l\'écran d\'accueil → Installer'], ['Ordinateur, Chrome ou Edge', 'Icône d\'installation de la barre d\'adresse → Installer']], adresse: 'concret2027.fr/application', pied: 'Concret : la France face à ses voisins, mandat par mandat' });
   // Une image n'est refaite que si son contenu a changé (empreinte du texte de la carte) : le dépôt ne grossit pas chaque jour.
