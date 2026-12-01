@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="fbb0acd3afbc">
+<meta name="concret-version" content="09a44ac52f63">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -1004,6 +1004,12 @@ dash.calc('duels_recents', {
     // Total au-delà de 100 % : des candidats ne sont testés que dans une partie des hypothèses ; on le dit sous le titre.
     var tot = rows.reduce(function (x, r) { return x + (+r.score || 0); }, 0), ln = document.getElementById('last-note');
     if (ln && tot > 100.5) ln.textContent += ' Le total dépasse 100 % (' + Math.round(tot) + ' %) : certains candidats ne sont testés que dans une partie des hypothèses, et la moyenne de chacun porte sur celles où il figure.';
+    // Hypothèses de tailles très différentes (détail connu, un seul sondage) : on dit que les petites élèvent la moyenne.
+    if (ln && P.length === 1) {
+      var nh = {}; ((dash.data('sondages_t1_hyp') || {}).data || []).forEach(function (h) { if (h.date === P[0].date && h.institut === P[0].institut) nh[h.hyp] = (nh[h.hyp] || 0) + 1; });
+      var tl = Object.keys(nh).map(function (k) { return nh[k]; }), mi = Math.min.apply(null, tl), ma = Math.max.apply(null, tl);
+      if (tl.length > 1 && ma - mi >= 3) ln.textContent += ' Ses ' + tl.length + ' hypothèses vont de ' + mi + ' à ' + ma + ' candidats : dans une hypothèse à peu de candidats, chacun a un score plus haut, ce qui élève la moyenne de ceux qui y figurent.';
+    }
     // Écart avec la moyenne des sondages dont le terrain finit dans les 30 jours précédents (même règle que « L'essentiel »).
     var fin = P[0].date, deb = new Date(Date.parse(fin) - 30 * 864e5).toISOString().slice(0, 10), av = {}, nbp = {};
     ((dash.data('sondages_t1') || {}).data || []).filter(function (r) { return r.date < fin && r.date >= deb; }).forEach(function (r) {
@@ -1018,6 +1024,32 @@ dash.calc('duels_recents', {
       var debI = new Date(Date.parse(fin) - 60 * 864e5).toISOString().slice(0, 10), TI = ((dash.data('sondages_t1') || {}).data || []).filter(function (r) { return r.institut === inst && r.date < fin && r.date >= debI; });
       TI.forEach(function (r) { if (!prevI || r.date > prevI) prevI = r.date; });
       TI.forEach(function (r) { if (r.date === prevI) vI[r.candidat] = +r.score; });
+    }
+    // Écart avec le même institut, à hypothèses égales (choix de l'éditeur, 1er décembre 2026) : la moyenne d'un sondage dépend des
+    // hypothèses posées (une hypothèse à peu de candidats élève le score de chacun). Avec le détail des deux vagues
+    // (sondages_t1_hyp), on ne compare que les hypothèses que l'institut pose dans les deux, sous le même nom ; sans détail,
+    // les moyennes ne se comparent que si chaque candidat est testé dans autant d'hypothèses dans les deux vagues ; sinon « — ».
+    var HY = (dash.data('sondages_t1_hyp') || {}).data || [], hyI = null, hyNote = '';
+    if (inst && prevI && P.length === 1) {
+      var grp = function (date) { var o = {}; HY.forEach(function (h) { if (h.date === date && h.institut === inst) { (o[h.hyp] = o[h.hyp] || { lib: h.libelle, s: {} }).s[h.candidat] = +h.score; } }); return o; };
+      var Hn = grp(fin), Ho = grp(prevI), kn = Object.keys(Hn), ko = Object.keys(Ho);
+      if (kn.length && ko.length) {
+        var com = kn.filter(function (k) { return Ho[k]; }); vI = {}; hyI = {};
+        if (com.length) {
+          var cs = {}; com.forEach(function (k) { Object.keys(Hn[k].s).forEach(function (c) { cs[c] = 1; }); });
+          Object.keys(cs).forEach(function (c) {
+            if (com.every(function (k) { return (Hn[k].s[c] == null) === (Ho[k].s[c] == null); }) && com.some(function (k) { return Ho[k].s[c] != null; })) {
+              var ks = com.filter(function (k) { return Ho[k].s[c] != null; });
+              hyI[c] = ks.reduce(function (x, k) { return x + Hn[k].s[c] - Ho[k].s[c]; }, 0) / ks.length;
+            }
+          });
+          hyNote = ' L\'écart avec le sondage ' + inst + ' précédent ne compare que ' + (com.length > 1 ? 'les ' + com.length + ' hypothèses posées' : 'l\'hypothèse posée') + ' dans les deux vagues (' + com.map(function (k) { return '« ' + Hn[k].lib + ' »'; }).join(', ') + ') : la moyenne de toutes les hypothèses mélangerait des enquêtes différentes.';
+        } else hyNote = ' Aucune hypothèse de ce sondage n\'a été posée au sondage ' + inst + ' précédent : pas d\'écart avec le même institut (—).';
+      } else {
+        var cnt = function (date) { var o = {}; ((dash.data('sondages_t1') || {}).data || []).forEach(function (r) { if (r.date === date && r.institut === inst) o[r.candidat] = r.hypotheses; }); return o; };
+        var cn = cnt(fin), co = cnt(prevI), same = Object.keys(cn).every(function (c) { return co[c] == null || co[c] === cn[c]; });
+        if (!same) { vI = {}; hyI = {}; hyNote = ' Ce sondage et le sondage ' + inst + ' précédent ne posent pas les mêmes hypothèses : comparer leurs moyennes mélangerait des enquêtes différentes, donc pas d\'écart avec le même institut (—).'; }
+      }
     }
     var ec2 = ecart && !!inst, sansI = [];
     if (ecart) {
@@ -1046,10 +1078,10 @@ dash.calc('duels_recents', {
         l.appendChild(e);
         if (ec2) {
           var e2 = document.createElement('div'); e2.className = 'ev';
-          if (prevI && vI[r.candidat] != null) {
-            var d2 = Math.round((r.score - vI[r.candidat]) * 10) / 10;
+          if (prevI && (hyI ? hyI[r.candidat] != null : vI[r.candidat] != null)) {
+            var d2 = Math.round((hyI ? hyI[r.candidat] : r.score - vI[r.candidat]) * 10) / 10;
             e2.textContent = d2 === 0 ? '=' : (d2 > 0 ? '▲ +' : '▼ −') + nf1(Math.abs(d2)); if (d2) e2.className += d2 > 0 ? ' bx-up' : ' bx-down';
-            e2.setAttribute('aria-label', (d2 === 0 ? 'égal' : (d2 > 0 ? 'plus ' : 'moins ') + nf1(Math.abs(d2)) + ' point') + ' par rapport au sondage ' + inst + ' précédent (' + nf1(vI[r.candidat]) + ' %)');
+            e2.setAttribute('aria-label', (d2 === 0 ? 'égal' : (d2 > 0 ? 'plus ' : 'moins ') + nf1(Math.abs(d2)) + ' point') + ' par rapport au sondage ' + inst + ' précédent' + (hyI ? ', à hypothèses égales' : ' (' + nf1(vI[r.candidat]) + ' %)'));
           } else { e2.textContent = '—'; sansI.push(r.candidat); }
           l.appendChild(e2);
         }
@@ -1061,7 +1093,7 @@ dash.calc('duels_recents', {
       // Replié : la première phrase (et ce qui n'est pas compté, toujours visible) ; « Voir le détail » ouvre la méthode et l'exemple.
       var en = document.createElement('p'); en.className = 'bx-note';
       var court = document.createElement('span');
-      court.textContent = 'Écart, en points : avec la moyenne des ' + nAv + ' sondage' + (nAv > 1 ? 's' : '') + (nAv >= BX.FEN ? ' les plus récents' : ' des 30 jours précédents') + (ec2 ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + j(prevI) + ')' : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sansMoy.length ? ' ' + et(sansMoy) + ' : non compté' + (ec2 ? ' (—)' : '') + ', ' + (sansMoy.length > 1 ? 'pas testés' : 'pas testé') + ' dans ces sondages.' : '') + (function () { var o = ec2 && prevI ? sansI.filter(function (c) { return sansMoy.indexOf(c) < 0; }) : []; return o.length ? ' ' + et(o) + ' : pas ' + (o.length > 1 ? 'testés' : 'testé') + ' au sondage ' + inst + ' précédent (—).' : ''; })() + (ec2 ? ' Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence.' : '') + ' ';
+      court.textContent = 'Écart, en points : avec la moyenne des ' + nAv + ' sondage' + (nAv > 1 ? 's' : '') + (nAv >= BX.FEN ? ' les plus récents' : ' des 30 jours précédents') + (ec2 ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + j(prevI) + ')' : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sansMoy.length ? ' ' + et(sansMoy) + ' : non compté' + (ec2 ? ' (—)' : '') + ', ' + (sansMoy.length > 1 ? 'pas testés' : 'pas testé') + ' dans ces sondages.' : '') + (function () { if (hyI && !Object.keys(hyI).length) return ''; var o = ec2 && prevI ? sansI.filter(function (c) { return sansMoy.indexOf(c) < 0; }) : []; return o.length ? ' ' + et(o) + ' : pas ' + (o.length > 1 ? 'testés' : 'testé') + (hyI ? ' dans ces hypothèses au' : ' au') + ' sondage ' + inst + ' précédent (—).' : ''; })() + (ec2 ? hyNote + ' Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence.' : '') + ' ';
       var plus = document.createElement('span'); plus.hidden = true;
       plus.textContent = 'Terrains finis entre le ' + j(deb) + ' et le ' + j(new Date(Date.parse(fin) - 864e5).toISOString().slice(0, 10)) + ', pour chacun la moyenne de ses hypothèses. Les instituts ne posent pas tous les mêmes hypothèses : l\'écart compare des enquêtes différentes.' +
         (ex ? ' Par exemple, ' + ex.c + ' : ' + nf1(ex.m) + ' % en moyenne avant ce sondage, ' + nf1(ex.s) + ' % dans ce sondage (écart ' + (ex.d > 0 ? '+' : ex.d < 0 ? '−' : '') + nf1(Math.abs(ex.d)) + '), ' + nf1(ex.avec) + ' % en moyenne en l\'incluant, le chiffre de « L\'essentiel » et de la fin de la courbe.' : '') + ' ';

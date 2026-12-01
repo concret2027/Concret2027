@@ -165,6 +165,11 @@ if (S.education) {
   var sans = {};
   (DS.sondages_t1 || []).concat(DS.sondages_t2 || []).forEach(function (r) { if (!a[cle(r.date, r.institut)]) sans[r.date + ' ' + r.institut] = 1; });
   Object.keys(sans).forEach(function (k) { err('sondage ' + k + ' sans notice lue : lancer python3 outils/sondages.py --ecrire (un sondage ne se publie pas sans les mentions de sa notice)'); });
+  // Détail des hypothèses (sondages_t1_hyp, pour l'écart avec le même institut à hypothèses égales) : chaque hypothèse fait
+  // 100 % à l'arrondi près, appartient à un sondage publié, et ses candidats y sont tous testés.
+  var hy = {}, pub = {}; (DS.sondages_t1 || []).forEach(function (r) { pub[r.date + '|' + r.institut + '|' + r.candidat] = 1; });
+  (DS.sondages_t1_hyp || []).forEach(function (h) { var k = h.date + ' ' + h.institut + ' « ' + h.libelle + ' »'; hy[k] = (hy[k] || 0) + (+h.score || 0); if (!pub[h.date + '|' + h.institut + '|' + h.candidat]) err('sondages_t1_hyp : ' + h.candidat + ' (' + k + ') absent de sondages_t1'); });
+  Object.keys(hy).forEach(function (k) { if (Math.abs(hy[k] - 100) > 1.01) err('sondages_t1_hyp : l\'hypothèse ' + k + ' fait ' + hy[k] + ' %, pas 100'); });
   // Silence électoral : aucun nouveau sondage la veille et le jour de chaque tour (dates lues dans l'agenda du baromètre).
   var tours = (DS.agenda_barometre || []).filter(function (x) { return /tour de l.élection présidentielle/i.test(x.evenement); }).map(function (x) { return x.date; });
   var veille = function (iso) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
