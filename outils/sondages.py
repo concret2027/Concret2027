@@ -167,7 +167,8 @@ def marge(t, echantillon):
         if m2:
             v = row(m2.group(1)); return min(v), max(v), 'tableau'
     # Lignes « 1943 personnes 1 1,3 … » (Cluster17) : celle de l'échantillon publié, sinon la première.
-    rows = [(int(m2.group(1)), row(m2.group(2))) for m2 in (re.match(r'(\d{3,5}) personnes ((?:[\d,]+ ?){6,})$', l) for l in lignes) if m2]
+    # « 1 534 personnes » (espace des milliers) comme « 1943 personnes ».
+    rows = [(int(re.sub(r'\D', '', m2.group(1))), row(m2.group(2))) for m2 in (re.match(r'(\d{1,2}[ \u00a0\u202f]\d{3}|\d{3,5}) personnes ((?:[\d,]+ ?){6,})$', l) for l in lignes) if m2]
     if rows:
         e = int(echantillon or 0); r = [x for x in rows if x[0] == e] or rows
         return min(r[0][1]), max(r[0][1]), 'tableau'
