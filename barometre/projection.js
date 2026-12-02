@@ -7,9 +7,21 @@
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var J = 864e5, B = ['FI', 'AG', 'C', 'D', 'ED', 'XD', 'NE'], $ = function (id) { return document.getElementById(id); };
   var COL = { x: '#e07b1f', lp: '#1d2a5c', ab: '#b9bcc4' };
-  Promise.all([fetch('../data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }), fetch('../donnees/projection_t2.json', { cache: 'no-cache' }).then(function (r) { return r.json(); })])
-    .then(function (a) { init(a[0].datasets, a[1]); })
-    .catch(function () { box.textContent = 'La projection n\'a pas pu être chargée.'; });
+  // Chargement : deux nouveaux essais si le réseau coupe (téléphone en 4G/5G), puis un bouton « Réessayer ».
+  var lire = function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(u + ' : ' + r.status); return r.json(); }); };
+  function charger(essai) {
+    Promise.all([lire('../data.json'), lire('../donnees/projection_t2.json')])
+      .then(function (a) {
+        try { box.textContent = ''; init(a[0].datasets, a[1]); } catch (e) { if (window.console) console.error('Projection :', e); box.textContent = 'La projection n\'a pas pu être affichée.'; }
+      }, function (e) {
+        if (window.console) console.error('Projection :', e);
+        if (essai < 2) { setTimeout(function () { charger(essai + 1); }, 1500 * (essai + 1)); return; }
+        box.textContent = 'La projection n\'a pas pu être chargée (connexion interrompue). ';
+        var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'bx-cmp-voir'; bt.textContent = 'Réessayer';
+        bt.addEventListener('click', function () { bt.disabled = true; bt.textContent = 'Chargement…'; charger(2); }); box.appendChild(bt);
+      });
+  }
+  charger(0);
 
   function init(D, P) {
     var blocOf = {}; Object.keys(P.blocs).forEach(function (b) { P.blocs[b].forEach(function (n) { blocOf[n] = b; }); });
