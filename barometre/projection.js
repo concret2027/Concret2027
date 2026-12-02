@@ -12,13 +12,16 @@
   function charger(essai) {
     Promise.all([lire('../data.json'), lire('../donnees/projection_t2.json')])
       .then(function (a) {
-        try { box.textContent = ''; init(a[0].datasets, a[1]); } catch (e) { if (window.console) console.error('Projection :', e); box.textContent = 'La projection n\'a pas pu être affichée.'; }
+        try { box.textContent = ''; var bb0 = document.getElementById('blocs-chart'); if (bb0) bb0.textContent = ''; init(a[0].datasets, a[1]); } catch (e) { if (window.console) console.error('Projection :', e); box.textContent = 'La projection n\'a pas pu être affichée.'; }
       }, function (e) {
         if (window.console) console.error('Projection :', e);
         if (essai < 2) { setTimeout(function () { charger(essai + 1); }, 1500 * (essai + 1)); return; }
-        box.textContent = 'La projection n\'a pas pu être chargée (connexion interrompue). ';
-        var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'bx-cmp-voir'; bt.textContent = 'Réessayer';
-        bt.addEventListener('click', function () { bt.disabled = true; bt.textContent = 'Chargement…'; charger(2); }); box.appendChild(bt);
+        [box, document.getElementById('blocs-chart')].forEach(function (el) {
+          if (!el) return;
+          el.textContent = 'Le graphique n\'a pas pu être chargé (connexion interrompue). ';
+          var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'bx-cmp-voir'; bt.textContent = 'Réessayer';
+          bt.addEventListener('click', function () { bt.disabled = true; bt.textContent = 'Chargement…'; charger(2); }); el.appendChild(bt);
+        });
       });
   }
   charger(0);
