@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="0091b2181539">
+<meta name="concret-version" content="3df8879078f1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -1256,9 +1256,12 @@ dash.calc('duels_recents', {
   function cmpSeries(rows2027) {
     var jour = function (d, t1) { return Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(t1 + 'T12:00:00Z')) / 864e5); };
     var S = [];
-    S.push({ an: 2027, t1: CMP.T1, pts: rows2027.filter(function (r) { return r.candidat === CMP.cand; }).map(function (r) { return { j: jour(r.date, CMP.T1), v: +r.score, inst: r.institut }; }) });
+    // « Droite » : le candidat de la droite de chaque campagne passée (c.droite), et pour 2026-2027 celui choisi (CMP.cand27).
+    var dr = CMP.cand === 'droite', c27 = dr ? CMP.cand27 : CMP.cand;
+    S.push({ an: 2027, t1: CMP.T1, nom: c27, pts: rows2027.filter(function (r) { return r.candidat === c27; }).map(function (r) { return { j: jour(r.date, CMP.T1), v: +r.score, inst: r.institut }; }) });
     (CMP.passe.campagnes || []).slice().reverse().forEach(function (c) {
-      S.push({ an: c.annee, t1: c.premier_tour, res: c.resultats[CMP.cand], pts: c.sondages.filter(function (p) { return p.scores[CMP.cand] != null; }).map(function (p) { return { j: jour(p.fin, c.premier_tour), v: p.scores[CMP.cand], inst: p.institut }; }) });
+      var k = dr ? c.droite : CMP.cand;
+      S.push({ an: c.annee, t1: c.premier_tour, nom: k, ev: dr ? (c.evenements || []).map(function (e) { return { j: jour(e.date, c.premier_tour), e: e }; }) : [], res: k ? c.resultats[k] : null, pts: c.sondages.filter(function (p) { return k && p.scores[k] != null; }).map(function (p) { return { j: jour(p.fin, c.premier_tour), v: p.scores[k], inst: p.institut }; }) });
     });
     S.forEach(function (s) { s.pts.sort(function (a, b) { return a.j - b.j; }); s.tr = cmpTendance(s.pts); });
     return S;
@@ -1286,7 +1289,24 @@ dash.calc('duels_recents', {
       b.addEventListener('click', function () { CMP.cand = c; bt.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x.textContent === c ? 'true' : 'false'); }); drawCmp(rows2027); });
       bt.appendChild(b);
     });
-    var S = cmpSeries(rows2027), vis = S.filter(function (s) { return s.pts.length; }), cur = S[0], nom = BX.full(CMP.cand);
+    // Bouton « Droite » : Sarkozy 2012, Fillon 2017, Pécresse 2022, face à un candidat de la droite de 2026-2027, au choix.
+    var D27 = (CMP.passe.droite_2027 || []), finT = rows2027.reduce(function (m, r) { return r.date > m ? r.date : m; }, '');
+    var debT = new Date(Date.parse(finT) - 30 * 864e5).toISOString().slice(0, 10), moy27 = {};
+    rows2027.forEach(function (r) { if (D27.indexOf(r.candidat) >= 0 && r.date > debT) (moy27[r.candidat] = moy27[r.candidat] || []).push(+r.score); });
+    var C27 = Object.keys(moy27).sort(function (a, b) { var m = function (k) { return moy27[k].reduce(function (x, y) { return x + y; }, 0) / moy27[k].length; }; return m(b) - m(a); });
+    if (!CMP.cand27 || C27.indexOf(CMP.cand27) < 0) CMP.cand27 = C27[0];
+    if (C27.length && !bt.querySelector('[data-droite]')) {
+      var bd = document.createElement('button'); bd.type = 'button'; bd.dataset.droite = '1'; bd.textContent = 'Droite : Sarkozy, Fillon, Pécresse'; bd.setAttribute('aria-pressed', 'false');
+      bd.addEventListener('click', function () { CMP.cand = 'droite'; CMP.J0 = -180; document.querySelectorAll('#cmp-per button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.j === '180' ? 'true' : 'false'); }); bt.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === bd ? 'true' : 'false'); }); drawCmp(rows2027); });
+      bt.appendChild(bd);
+    }
+    var b27 = document.getElementById('cmp-c27');
+    if (!b27) { b27 = document.createElement('div'); b27.id = 'cmp-c27'; b27.className = 'bx-cmp-c'; b27.setAttribute('role', 'group'); b27.setAttribute('aria-label', 'Candidat de la droite de 2026-2027'); bt.parentNode.insertBefore(b27, bt.nextSibling); }
+    b27.hidden = CMP.cand !== 'droite';
+    b27.innerHTML = CMP.cand === 'droite' ? '<span class="bx-cmp-g" style="flex-basis:auto;margin:0;align-self:center">En 2026-2027 :</span>' + C27.map(function (c) { return '<button type="button" data-c27="' + esc(c) + '" aria-pressed="' + (c === CMP.cand27) + '">' + esc(c) + '</button>'; }).join('') : '';
+    b27.querySelectorAll('[data-c27]').forEach(function (b) { b.addEventListener('click', function () { CMP.cand27 = b.dataset.c27; drawCmp(rows2027); }); });
+    var S = cmpSeries(rows2027), vis = S.filter(function (s) { return s.pts.length; }), cur = S[0], dr = CMP.cand === 'droite', nom = dr ? 'le candidat de la droite' : BX.full(CMP.cand);
+    var labN = function (s) { return CMP_LAB[s.an] + (dr && s.nom ? ' · ' + s.nom : ''); };
     var fd = function (j, t1) { return new Date(Date.parse(t1 + 'T12:00:00Z') + j * 864e5).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); };
     var fdc = function (j, t1) { return new Date(Date.parse(t1 + 'T12:00:00Z') + j * 864e5).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); };
     var at = function (s, j) { var w = BX.fen(s.pts.filter(function (p) { return p.j <= j && p.j >= j - 30; }), 'j'); return w.length ? { v: Math.round(w.reduce(function (a, p) { return a + p.v; }, 0) / w.length * 10) / 10, n: w.length } : null; };
@@ -1302,17 +1322,22 @@ dash.calc('duels_recents', {
       if (a && a.n < 3) peuL.push({ n: a.n, s: s });
       var v = !s.pts.length ? '<span class="nc">pas testé</span>' : a ? '<b style="color:' + CMP_COL[s.an] + '">' + BX.pct(a.v) + '</b>' + (a.n < 3 ? '<sup>' + peuL.length + '</sup>' : '') : '<span class="nc">pas de sondage</span>';
       var r = s.an === 2027 ? '<span class="nc">18 avril 2027</span>' : s.res != null ? '<b>' + nf2(s.res) + '</b>' : '<span class="nc">pas candidat</span>';
-      return '<tr><th scope="row"><i style="background:' + CMP_COL[s.an] + '"></i>' + lab + '<small>' + d + '</small></th><td>' + v + '</td><td>' + r + '</td></tr>';
+      return '<tr><th scope="row"><i style="background:' + CMP_COL[s.an] + '"></i>' + esc(labN(s)) + '<small>' + d + '</small></th><td>' + v + '</td><td>' + r + '</td></tr>';
     };
     tb.innerHTML = '<table><thead><tr><th></th><th scope="col">' + (j0 != null ? 'À ' + cmpDist(j0) + ' du vote' : 'À la même date') + '</th><th scope="col">Résultat</th></tr></thead><tbody>' + S.map(row).join('') + '</tbody></table>';
     peuL.forEach(function (q, i) { var per = 'entre le ' + fd(j0 - 30, q.s.t1).replace(/ \d{4}$/, '') + ' et le ' + fd(j0, q.s.t1); notesV.push('<sup>' + (i + 1) + '</sup> ' + (q.n === 1 ? 'Un seul sondage ' + per : 'Moyenne de ' + q.n + ' sondages seulement, ' + per) + ' : il y en avait peu à cette époque.'); });
     var abs = S.slice(1).filter(function (s) { return !s.pts.length; }).map(function (s) { return s.an; });
     if (abs.length) notesV.push('Pas testé en ' + abs.join(' ni en ') + ' : pas de courbe.');
     S.slice(1).forEach(function (s) { if (s.pts.length && s.res == null) notesV.push('Pas candidat en ' + s.an + ' : testé jusqu\'au ' + fd(s.pts[s.pts.length - 1].j, s.t1) + '.'); });
+    if (dr) {
+      notesV.push('Candidat de la droite : celui de l\'UMP puis des Républicains à chaque élection passée (Sarkozy 2012, Fillon 2017, Pécresse 2022) ; pour 2026-2027, au choix parmi les candidats de la droite testés ces 30 derniers jours (classement de Concret, le même que pour les blocs). Un repère, pas une prévision.');
+      S.slice(1).forEach(function (s) { if (s.pts.length && j0 != null && s.pts[0].j > j0) notesV.push(s.nom + ' : premier sondage relevé le ' + fd(s.pts[0].j, s.t1) + ', d\'où « pas de sondage » à cette distance du vote.'); });
+      S.forEach(function (s) { (s.ev || []).forEach(function (q) { notesV.push(fd(q.j, s.t1) + ' (trait vertical) : ' + esc(q.e.texte) + ' <a href="' + esc(q.e.url) + '" target="_blank" rel="noopener">Source</a>.'); }); });
+    }
     if (CMP.cand === 'Le Pen') notesV.push('Avant juillet 2026, les sondages testaient surtout Jordan Bardella : seules les hypothèses avec Marine Le Pen sont retenues.');
     if (!cur.pts.length) notesV.push(nom + ' n\'est pas encore testé dans les sondages de 2026-2027.');
     var ex = document.getElementById('cmp-exc'); ex.innerHTML = notesV.join(' '); ex.hidden = !notesV.length;
-    tb.setAttribute('aria-label', nom + ', au premier tour : ' + S.map(function (s) { var a = A[s.an]; return CMP_LAB[s.an] + ' ' + (a ? BX.pct(a.v) : 'non mesuré') + (s.res != null ? ', résultat ' + nf2(s.res) : ''); }).join(' ; '));
+    tb.setAttribute('aria-label', nom + ', au premier tour : ' + S.map(function (s) { var a = A[s.an]; return labN(s) + ' ' + (a ? BX.pct(a.v) : 'non mesuré') + (s.res != null ? ', résultat ' + nf2(s.res) : ''); }).join(' ; '));
 
     // Graphique.
     // Période : depuis 18, 12 ou 6 mois avant le premier tour (zoom).
@@ -1337,6 +1362,12 @@ dash.calc('duels_recents', {
     // Colonne « Résultat » à droite du jour du vote.
     svg.append('rect').attr('x', x(0) + 3).attr('y', T0 - 4).attr('width', W - x(0) - 4).attr('height', B0 - T0 + 4).attr('fill', 'var(--cds-chart-grid)').attr('opacity', .45).attr('rx', 4);
     svg.append('text').attr('x', x(0) + 7).attr('y', T0 - 9).attr('fill', 'var(--color-fg-muted)').style('font-size', '10.5px').text('Résultat');
+    // Dates de la campagne du candidat de la droite (Fillon 2017) : un trait vertical et un nom court, écrit le long du trait.
+    vis.forEach(function (s) { (s.ev || []).forEach(function (q) {
+      if (q.j < J0 || q.j > 0) return; var xe = x(q.j), col = CMP_COL[s.an];
+      svg.append('line').attr('x1', xe).attr('x2', xe).attr('y1', T0).attr('y2', B0).attr('stroke', col).attr('stroke-width', 1.2).attr('stroke-dasharray', '4 3').attr('opacity', .8);
+      svg.append('text').attr('transform', 'translate(' + (xe - 3) + ',' + (B0 - 4) + ') rotate(-90)').attr('fill', col).style('font-size', '10px').style('font-weight', 600).style('paint-order', 'stroke').attr('stroke', 'var(--color-panel)').attr('stroke-width', 3).text(s.an + ' · ' + q.e.court);
+    }); });
     vis.forEach(function (s) {
       var col = CMP_COL[s.an], past = s.an !== 2027, P = s.pts.filter(function (p) { return p.j >= J0; }), T = s.tr.filter(function (p) { return p.j >= J0; });
       svg.append('g').selectAll('circle').data(P).join('circle').attr('cx', function (p) { return x(p.j); }).attr('cy', function (p) { return y(p.v); }).attr('r', past ? 1.5 : 2.3).attr('fill', col).attr('fill-opacity', past ? .12 : .28);
@@ -1378,8 +1409,8 @@ dash.calc('duels_recents', {
       var j = Math.round(x.invert(sx)); if (j > 0 || j < J0) return null;
       var rows = vis.map(function (s) {
         var q = null; s.tr.forEach(function (p) { if (p.j <= j && p.j >= j - 30) q = p; });
-        return q ? { c: CMP_COL[s.an], n: CMP_LAB[s.an] + ' · sondages', v: q.v, py: y(q.v), s: BX.pct(q.v) } : null;
-      }).filter(Boolean).concat(cmpRes(vis, j, y, function (s) { return CMP_LAB[s.an]; }));
+        return q ? { c: CMP_COL[s.an], n: labN(s) + ' · sondages', v: q.v, py: y(q.v), s: BX.pct(q.v) } : null;
+      }).filter(Boolean).concat(cmpRes(vis, j, y, labN));
       return { px: x(j), head: cmpTete(j, 'premier tour') + ' · moyenne des sondages des 30 jours', rows: rows };
     });
     // Détail replié : les derniers sondages de chaque campagne et la méthode.

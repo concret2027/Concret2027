@@ -32,6 +32,16 @@ CANDIDATS = ['Le Pen', 'Mélenchon', 'Zemmour', 'Dupont-Aignan', 'Roussel', 'Art
 NOMS = {'Marine Le Pen': 'Le Pen', 'Jean-Luc Mélenchon': 'Mélenchon', 'Nicolas Dupont-Aignan': 'Dupont-Aignan',
         'Nathalie Arthaud': 'Arthaud', 'Fabien Roussel': 'Roussel', 'Éric Zemmour': 'Zemmour', 'Eric Zemmour': 'Zemmour',
         'François Hollande': 'Hollande'}
+# Le candidat de la droite (UMP puis LR) de chaque campagne passée, et les dates de sa campagne (choix de l'éditeur, 4 décembre 2026) :
+# repère pour les candidats de la droite de 2026-2027 (bloc « D » de donnees/projection_t2.json), sans commentaire.
+DROITE = {2012: 'Sarkozy', 2017: 'Fillon', 2022: 'Pécresse'}
+NOMS.update({'Nicolas Sarkozy': 'Sarkozy', 'François Fillon': 'Fillon', 'Valérie Pécresse': 'Pécresse'})
+WP_PRIM = 'https://fr.wikipedia.org/wiki/Primaire_pr%C3%A9sidentielle_fran%C3%A7aise_de_la_droite_et_du_centre_de_2016'
+WP_AFF = 'https://fr.wikipedia.org/wiki/Affaire_Fillon'
+EVENEMENTS = {2017: [
+    {'date': '2016-11-27', 'court': 'Primaire', 'texte': 'François Fillon remporte la primaire de la droite et du centre (66,49 % au second tour).', 'source': 'Wikipédia, Primaire présidentielle française de la droite et du centre de 2016', 'url': WP_PRIM},
+    {'date': '2017-01-25', 'court': 'Canard enchaîné', 'texte': 'Le Canard enchaîné publie un article sur les emplois d’attachée parlementaire de Penelope Fillon (début de l’affaire Fillon).', 'source': 'Wikipédia, Affaire Fillon', 'url': WP_AFF},
+    {'date': '2017-03-14', 'court': 'Mise en examen', 'texte': 'François Fillon est mis en examen.', 'source': 'Wikipédia, Affaire Fillon', 'url': WP_AFF}]}
 CAMPAGNES = [
     {'annee': 2012, 'premier_tour': '2012-04-22', 'wp': "Liste_de_sondages_sur_l'élection_présidentielle_française_de_2012",
      'cc': 'https://www.conseil-constitutionnel.fr/decision/2012/2012152PDR.htm', 'decision': 'Décision n° 2012-152 PDR du 25 avril 2012'},
@@ -75,7 +85,7 @@ def sondages(lignes):
         for r in rows:
             for c, v in r['scores'].items():
                 c = NOMS.get(c, c)
-                if c in CANDIDATS: sc[c].append(v)
+                if c in CANDIDATS or c in DROITE.values(): sc[c].append(v)
         if not sc: continue
         polls.append({'institut': i, 'debut': min(r['debut'] for r in rows), 'fin': fin, 'echantillon': ech,
                       'scores': {c: round(sum(v) / len(v), 2) for c, v in sc.items()}, 'url': rows[0]['url']})
@@ -102,7 +112,7 @@ def resultats(url, second=False):
         for full, court in NOMS.items():
             if full.lower() == n.lower().replace('é', 'é'): n = court
         voix = int(re.sub(r'\D', '', m.group(2)))
-        nom = next((c for c in CANDIDATS + ['Macron'] if c.lower() in n.lower()), None)
+        nom = next((c for c in CANDIDATS + list(DROITE.values()) + ['Macron'] if c.lower() in n.lower()), None)
         if nom: out[nom] = round(100 * voix / ex, 2)
     return out, ex
 
@@ -169,6 +179,8 @@ def main():
                 'source': {'titre': 'Wikipédia, ' + c['wp'].replace('_', ' '), 'url': 'https://fr.wikipedia.org/wiki/' + urllib.parse.quote(c['wp'])},
                 'resultats': res, 'resultats_source': {'titre': 'Conseil constitutionnel, ' + c['decision'], 'url': c['cc'], 'exprimes': ex},
                 'sondages': [{'fin': p['fin'], 'institut': p['institut'], 'echantillon': p['echantillon'], 'scores': p['scores'], 'url': p['url']} for p in polls]}
+        camp['droite'] = DROITE.get(c['annee'])
+        if EVENEMENTS.get(c['annee']): camp['evenements'] = EVENEMENTS[c['annee']]
         if 'second_tour' not in c:  # 2012 : Marine Le Pen n'était pas au second tour ; pas de duels relevés
             out['campagnes'].append(camp); continue
         l2, r2 = WP.main(tmp, c['annee'], 'second', 2)
@@ -198,6 +210,8 @@ def main():
             if not a: print('%d : nouvelle campagne' % b['annee'])
             elif a['sondages'] != b['sondages'] or a['resultats'] != b['resultats']: print('%d : changé depuis le relevé du %s' % (b['annee'], ancien['releve']))
     if ecrire:
+        try: out['droite_2027'] = json.load(open(os.path.join(RACINE, 'donnees', 'projection_t2.json'), encoding='utf-8'))['blocs']['D']
+        except Exception: out['droite_2027'] = []
         json.dump(out, open(SORTIE, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         print('Écrit :', os.path.relpath(SORTIE, RACINE), os.path.getsize(SORTIE), 'octets')
 
