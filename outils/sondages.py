@@ -24,7 +24,8 @@ import ue_calc as U
 
 ROOT = U.ROOT
 CDS = 'https://www.commission-des-sondages.fr'
-LISTE = CDS + '/notices/medias/fichiers/bytag/14/2027-Presidentielle'
+# Adresse de la liste « 2027 - Présidentielle » ; la Commission l'a déplacée début décembre 2026 (l'ancienne en second).
+LISTES = [CDS + '/medias/fichiers/bytag/14/2027-Presidentielle', CDS + '/notices/medias/fichiers/bytag/14/2027-Presidentielle']
 CACHE = os.path.join(tempfile.gettempdir(), 'concret-notices')
 MOIS = {'janvier': 1, 'fevrier': 2, 'février': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'août': 8,
         'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12, 'décembre': 12}
@@ -49,9 +50,18 @@ def redirection(url):
 
 def liste():
     # La liste « 2027 - Présidentielle », et la page générale des notices (certaines n'ont pas l'étiquette).
-    s = get_bin(LISTE).decode('utf-8', 'replace') + get_bin(CDS + '/notices/').decode('utf-8', 'replace')
+    s = ''
+    for u in LISTES:
+        try:
+            s = get_bin(u).decode('utf-8', 'replace'); break
+        except IOError:
+            continue
+    if not s:
+        raise IOError('téléchargement impossible : ' + ' ; '.join(LISTES))
+    s += get_bin(CDS + '/notices/').decode('utf-8', 'replace')
     out, vus = [], set()
-    for h, t in re.findall(r'href="(/notices/medias/fichiers/add/\d+)"[^>]*>(.*?)</a>', s, re.S):
+    for h, t in re.findall(r'href="((?:/notices)?/medias/fichiers/add/\d+)"[^>]*>(.*?)</a>', s, re.S):
+        h = h if h.startswith('/notices/') else '/notices' + h  # même fichier, une seule forme pour ne pas le compter deux fois
         t = html.unescape(re.sub(r'<[^>]+>|\s+', ' ', t)).strip()
         m = re.search(r'(\d{1,2})(?:er)?\s+([a-zéû]+)\s*$', t, re.I)
         if m and m.group(2).lower() in MOIS and h not in vus:
