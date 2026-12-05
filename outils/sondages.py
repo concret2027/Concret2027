@@ -60,8 +60,10 @@ def liste():
         raise IOError('téléchargement impossible : ' + ' ; '.join(LISTES))
     s += get_bin(CDS + '/notices/').decode('utf-8', 'replace')
     out, vus = [], set()
-    for h, t in re.findall(r'href="((?:/notices)?/medias/fichiers/add/\d+)"[^>]*>(.*?)</a>', s, re.S):
-        h = h if h.startswith('/notices/') else '/notices' + h  # même fichier, une seule forme pour ne pas le compter deux fois
+    # Liens des notices : « /notices/medias/fichiers/add/N » jusqu'au 3 décembre 2026, puis « /medias/fichiers/add/N », puis
+    # « /medias/fichiers/open/N » (le 5 décembre 2026 ; « add » ne renvoie plus le PDF) : une seule forme, celle qui marche.
+    for h, t in re.findall(r'href="((?:/notices)?/medias/fichiers/(?:add|open)/\d+)"[^>]*>(.*?)</a>', s, re.S):
+        h = '/medias/fichiers/open/' + h.rsplit('/', 1)[1]
         t = html.unescape(re.sub(r'<[^>]+>|\s+', ' ', t)).strip()
         m = re.search(r'(\d{1,2})(?:er)?\s+([a-zéû]+)\s*$', t, re.I)
         if m and m.group(2).lower() in MOIS and h not in vus:
@@ -278,6 +280,10 @@ def main():
     print('\n%d sondages avec notice, %d sans notice retrouvée :' % (len(out), len(manque)))
     for p in manque:
         print('   %s %s %s (%s personnes)' % (p['date'], p['institut'], p['terrain'], p['echantillon'] or '?'))
+    # Garde-fou : une notice déjà retrouvée ne disparaît pas (site de la Commission changé, liens illisibles) ; on n'écrit rien.
+    avant = sum(1 for x in D.get('sondages_notices', []) if x.get('notice')); apres = sum(1 for x in out if x.get('notice'))
+    if ecrire and apres < avant:
+        sys.exit('Sondages ✗ %d notices retrouvées contre %d déjà publiées : le site de la Commission a sans doute changé. Rien écrit.' % (apres, avant))
     if ecrire:
         D['sondages_notices'] = out
         if 'sondages_rapports' in D:
