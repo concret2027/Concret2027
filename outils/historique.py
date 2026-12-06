@@ -88,7 +88,7 @@ def sondages(lignes):
                 if c in CANDIDATS or c in DROITE.values(): sc[c].append(v)
         if not sc: continue
         polls.append({'institut': i, 'debut': min(r['debut'] for r in rows), 'fin': fin, 'echantillon': ech,
-                      'scores': {c: round(sum(v) / len(v), 2) for c, v in sc.items()}, 'url': rows[0]['url']})
+                      'scores': {c: round(sum(v) / len(v), 2) for c, v in sc.items()}, 'url': rows[0]['url'].replace('/notices/files/notices/', '/files/notices/')})
     polls.sort(key=lambda p: (p['institut'], p['fin']))
     garde, ecartes, der = [], 0, {}
     for p in polls:
@@ -131,7 +131,7 @@ def duels(lignes):
     for (i, fin, ech, adv), rows in by.items():
         v = [r['scores']['Marine Le Pen'] for r in rows]
         polls.append({'institut': i, 'debut': min(r['debut'] for r in rows), 'fin': fin, 'echantillon': ech, 'adversaire': adv,
-                      'score': round(sum(v) / len(v), 2), 'url': rows[0]['url']})
+                      'score': round(sum(v) / len(v), 2), 'url': rows[0]['url'].replace('/notices/files/notices/', '/files/notices/')})
     polls.sort(key=lambda p: (p['institut'], p['adversaire'], p['fin']))
     garde, ecartes, der = [], 0, {}
     for p in polls:

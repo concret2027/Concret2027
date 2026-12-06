@@ -76,11 +76,15 @@ def texte(n):
     """Texte des premières pages de la notice (méthode, échantillon, marge), mis en cache le temps de la session."""
     os.makedirs(CACHE, exist_ok=True)
     f = os.path.join(CACHE, re.sub(r'\W', '_', n['add'].split('/')[-1]) + '.txt')
+    # Les PDF des notices sont passés de « /notices/files/notices/… » à « /files/notices/… » début décembre 2026 (l'ancienne
+    # adresse renvoie une page HTML) : la nouvelle forme, partout.
+    neuf = lambda u: u.replace('/notices/files/notices/', '/files/notices/')
     if os.path.exists(f):
-        return open(f, encoding='utf-8').read(), open(f + '.url', encoding='utf-8').read()
+        return open(f, encoding='utf-8').read(), neuf(open(f + '.url', encoding='utf-8').read())
     url = redirection(n['add'])
     if not url:
         return '', ''
+    url = neuf(url)
     pdf = os.path.join(CACHE, 'n.pdf')
     open(pdf, 'wb').write(get_bin(url))
     t = subprocess.run(['pdftotext', '-layout', '-l', '12', pdf, '-'], capture_output=True, text=True).stdout
