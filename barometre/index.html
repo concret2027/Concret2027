@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="fdac080322b8">
+<meta name="concret-version" content="0c5bcec39559">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -1104,11 +1104,12 @@ dash.calc('duels_recents', {
       // Replié : la première phrase (et ce qui n'est pas compté, toujours visible) ; « Voir le détail » ouvre la méthode et l'exemple.
       var en = document.createElement('p'); en.className = 'bx-note';
       var court = document.createElement('span');
-      court.textContent = 'Écart, en points : avec la moyenne des ' + nAv + ' sondage' + (nAv > 1 ? 's' : '') + (nAv >= BX.FEN ? ' les plus récents' : ' des 30 jours précédents') + (ec2 ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + j(prevI) + ')' : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sansMoy.length ? ' ' + et(sansMoy) + ' : non compté' + (ec2 ? ' (—)' : '') + ', ' + (sansMoy.length > 1 ? 'pas testés' : 'pas testé') + ' dans ces sondages.' : '') + (function () { if (hyI && !Object.keys(hyI).length) return ''; var o = ec2 && prevI ? sansI.filter(function (c) { return sansMoy.indexOf(c) < 0; }) : []; return o.length ? ' ' + et(o) + ' : pas ' + (o.length > 1 ? 'testés' : 'testé') + (hyI ? ' dans ces hypothèses au' : ' au') + ' sondage ' + inst + ' précédent (—).' : ''; })() + (ec2 ? hyNote + ' Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence.' : '') + ' ';
+      court.textContent = 'Écart, en points : avec la moyenne des ' + nAv + ' sondage' + (nAv > 1 ? 's' : '') + (nAv >= BX.FEN ? ' les plus récents' : ' des 30 jours précédents') + (ec2 ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + j(prevI) + ')' + (hyI && Object.keys(hyI).length ? ', à hypothèses égales' : '') : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sansMoy.length ? ' ' + et(sansMoy) + ' : non compté' + (ec2 ? ' (—)' : '') + ', ' + (sansMoy.length > 1 ? 'pas testés' : 'pas testé') + ' dans ces sondages.' : '') + (function () { if (hyI && !Object.keys(hyI).length) return ''; var o = ec2 && prevI ? sansI.filter(function (c) { return sansMoy.indexOf(c) < 0; }) : []; return o.length ? ' ' + et(o) + ' : pas ' + (o.length > 1 ? 'testés' : 'testé') + (hyI ? ' dans ces hypothèses au' : ' au') + ' sondage ' + inst + ' précédent (—).' : ''; })() + (hyI && !Object.keys(hyI).length ? hyNote : '') + ' ';
+      // Replié : la méthode (hypothèses comparées, pourquoi le même institut) ; ce qui n'est pas compté reste visible.
       var plus = document.createElement('span'); plus.hidden = true;
-      plus.textContent = 'Terrains finis entre le ' + j(deb) + ' et le ' + j(new Date(Date.parse(fin) - 864e5).toISOString().slice(0, 10)) + ', pour chacun la moyenne de ses hypothèses. Les instituts ne posent pas tous les mêmes hypothèses : l\'écart compare des enquêtes différentes.' +
+      plus.textContent = (ec2 && !(hyI && !Object.keys(hyI).length) ? hyNote.trim() + ' Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence. ' : '') + 'Terrains finis entre le ' + j(deb) + ' et le ' + j(new Date(Date.parse(fin) - 864e5).toISOString().slice(0, 10)) + ', pour chacun la moyenne de ses hypothèses. Les instituts ne posent pas tous les mêmes hypothèses : l\'écart compare des enquêtes différentes.' +
         (ex ? ' Par exemple, ' + ex.c + ' : ' + nf1(ex.m) + ' % en moyenne avant ce sondage, ' + nf1(ex.s) + ' % dans ce sondage (écart ' + (ex.d > 0 ? '+' : ex.d < 0 ? '−' : '') + nf1(Math.abs(ex.d)) + '), ' + nf1(ex.avec) + ' % en moyenne en l\'incluant, le chiffre de « L\'essentiel » et de la fin de la courbe.' : '') + ' ';
-      var bv = document.createElement('button'); bv.type = 'button'; bv.className = 'bx-cmp-voir'; bv.textContent = 'Voir le détail ▾'; bv.setAttribute('aria-expanded', 'false');
+      var bv = document.createElement('button'); bv.type = 'button'; bv.className = 'bx-cmp-voir pt-hors'; bv.textContent = 'Voir le détail ▾'; bv.setAttribute('aria-expanded', 'false');
       bv.addEventListener('click', function () { plus.hidden = !plus.hidden; bv.textContent = plus.hidden ? 'Voir le détail ▾' : 'Masquer ▴'; bv.setAttribute('aria-expanded', plus.hidden ? 'false' : 'true'); });
       en.appendChild(court); en.appendChild(plus); box.appendChild(en); box.appendChild(bv);
     }
@@ -1152,8 +1153,13 @@ dash.calc('duels_recents', {
       box.appendChild(l);
     });
     var en2 = document.createElement('p'); en2.className = 'bx-note';
-    en2.textContent = 'Écart du score de ' + rows[0].candidat_rn + ', en points : avec la moyenne des sondages des 30 jours précédents' + (inst ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + jf(prevI) + ')' : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sans2.length ? ' ' + et(sans2) + ' : duel pas testé dans les 30 jours précédents (—).' : '') + (sansI2.length ? ' ' + et(sansI2) + ' : pas testé au sondage ' + inst + ' précédent (—).' : '') + (inst ? ' Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence.' : '');
-    box.appendChild(en2);
+    en2.textContent = 'Écart du score de ' + rows[0].candidat_rn + ', en points : avec la moyenne des sondages des 30 jours précédents' + (inst ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + jf(prevI) + ')' : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sans2.length ? ' ' + et(sans2) + ' : duel pas testé dans les 30 jours précédents (—).' : '') + (sansI2.length ? ' ' + et(sansI2) + ' : pas testé au sondage ' + inst + ' précédent (—).' : '') + ' ';
+    if (inst) {
+      var p2 = document.createElement('span'); p2.hidden = true; p2.textContent = 'Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence.';
+      var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'bx-cmp-voir pt-hors'; b2.textContent = 'Voir le détail ▾'; b2.setAttribute('aria-expanded', 'false');
+      b2.addEventListener('click', function () { p2.hidden = !p2.hidden; b2.textContent = p2.hidden ? 'Voir le détail ▾' : 'Masquer ▴'; b2.setAttribute('aria-expanded', p2.hidden ? 'false' : 'true'); });
+      en2.appendChild(p2); box.appendChild(en2); box.appendChild(b2);
+    } else box.appendChild(en2);
     // Tous les duels testés ces 30 jours (choix de l'éditeur, 6 décembre 2026) : un institut ne teste pas tous les duels ;
     // pour chacun, la moyenne des sondages des 30 jours qui finissent avec le dernier sondage (les 15 plus récents au plus,
     // la même règle que partout sur le Baromètre), et le dernier sondage qui l'a testé.
