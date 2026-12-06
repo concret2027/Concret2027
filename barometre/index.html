@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="3df8879078f1">
+<meta name="concret-version" content="af146bf8c3f6">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -1035,6 +1035,9 @@ dash.calc('duels_recents', {
       var grp = function (date) { var o = {}; HY.forEach(function (h) { if (h.date === date && h.institut === inst) { (o[h.hyp] = o[h.hyp] || { lib: h.libelle, s: {} }).s[h.candidat] = +h.score; } }); return o; };
       var Hn = grp(fin), Ho = grp(prevI), kn = Object.keys(Hn), ko = Object.keys(Ho);
       if (kn.length && ko.length) {
+        // Hypothèse « posée dans les deux vagues » : même nom chez l'institut, sinon exactement les mêmes candidats.
+        var sig = function (h) { return Object.keys(h.s).sort().join('+'); }, so = {}; ko.forEach(function (k) { so[sig(Ho[k])] = k; });
+        kn.forEach(function (k) { if (!Ho[k] && so[sig(Hn[k])]) Ho[k] = Ho[so[sig(Hn[k])]]; });
         var com = kn.filter(function (k) { return Ho[k]; }); vI = {}; hyI = {};
         if (com.length) {
           var cs = {}; com.forEach(function (k) { Object.keys(Hn[k].s).forEach(function (c) { cs[c] = 1; }); });
