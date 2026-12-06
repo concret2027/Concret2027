@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="0c5bcec39559">
+<meta name="concret-version" content="7c9ad3936cf9">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -1104,7 +1104,7 @@ dash.calc('duels_recents', {
       // Replié : la première phrase (et ce qui n'est pas compté, toujours visible) ; « Voir le détail » ouvre la méthode et l'exemple.
       var en = document.createElement('p'); en.className = 'bx-note';
       var court = document.createElement('span');
-      court.textContent = 'Écart, en points : avec la moyenne des ' + nAv + ' sondage' + (nAv > 1 ? 's' : '') + (nAv >= BX.FEN ? ' les plus récents' : ' des 30 jours précédents') + (ec2 ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + j(prevI) + ')' + (hyI && Object.keys(hyI).length ? ', à hypothèses égales' : '') : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sansMoy.length ? ' ' + et(sansMoy) + ' : non compté' + (ec2 ? ' (—)' : '') + ', ' + (sansMoy.length > 1 ? 'pas testés' : 'pas testé') + ' dans ces sondages.' : '') + (function () { if (hyI && !Object.keys(hyI).length) return ''; var o = ec2 && prevI ? sansI.filter(function (c) { return sansMoy.indexOf(c) < 0; }) : []; return o.length ? ' ' + et(o) + ' : pas ' + (o.length > 1 ? 'testés' : 'testé') + (hyI ? ' dans ces hypothèses au' : ' au') + ' sondage ' + inst + ' précédent (—).' : ''; })() + (hyI && !Object.keys(hyI).length ? hyNote : '') + ' ';
+      court.textContent = 'Écart : avec la moyenne des ' + nAv + ' sondage' + (nAv > 1 ? 's' : '') + (nAv >= BX.FEN ? ' les plus récents' : ' des 30 jours précédents') + (ec2 ? (prevI ? ' et avec le sondage ' + inst + ' du ' + j(prevI) + (hyI && Object.keys(hyI).length ? ', à hypothèses égales' : '') : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sansMoy.length ? ' ' + et(sansMoy) + ' : non compté' + (ec2 ? ' (—)' : '') + ', ' + (sansMoy.length > 1 ? 'pas testés' : 'pas testé') + ' dans ces sondages.' : '') + (function () { if (hyI && !Object.keys(hyI).length) return ''; var o = ec2 && prevI ? sansI.filter(function (c) { return sansMoy.indexOf(c) < 0; }) : []; return o.length ? ' ' + et(o) + ' : pas ' + (o.length > 1 ? 'testés' : 'testé') + (hyI ? ' dans ces hypothèses au' : ' au') + ' sondage ' + inst + ' précédent (—).' : ''; })() + (hyI && !Object.keys(hyI).length ? hyNote : '') + ' ';
       // Replié : la méthode (hypothèses comparées, pourquoi le même institut) ; ce qui n'est pas compté reste visible.
       var plus = document.createElement('span'); plus.hidden = true;
       plus.textContent = (ec2 && !(hyI && !Object.keys(hyI).length) ? hyNote.trim() + ' Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence. ' : '') + 'Terrains finis entre le ' + j(deb) + ' et le ' + j(new Date(Date.parse(fin) - 864e5).toISOString().slice(0, 10)) + ', pour chacun la moyenne de ses hypothèses. Les instituts ne posent pas tous les mêmes hypothèses : l\'écart compare des enquêtes différentes.' +
@@ -1153,7 +1153,7 @@ dash.calc('duels_recents', {
       box.appendChild(l);
     });
     var en2 = document.createElement('p'); en2.className = 'bx-note';
-    en2.textContent = 'Écart du score de ' + rows[0].candidat_rn + ', en points : avec la moyenne des sondages des 30 jours précédents' + (inst ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + jf(prevI) + ')' : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sans2.length ? ' ' + et(sans2) + ' : duel pas testé dans les 30 jours précédents (—).' : '') + (sansI2.length ? ' ' + et(sansI2) + ' : pas testé au sondage ' + inst + ' précédent (—).' : '') + ' ';
+    en2.textContent = 'Écart du score de ' + rows[0].candidat_rn + ' : avec la moyenne des 30 jours précédents' + (inst ? (prevI ? ' et avec le sondage ' + inst + ' du ' + jf(prevI) : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sans2.length ? ' ' + et(sans2) + ' : duel pas testé dans les 30 jours précédents (—).' : '') + (sansI2.length ? ' ' + et(sansI2) + ' : pas testé au sondage ' + inst + ' précédent (—).' : '') + ' ';
     if (inst) {
       var p2 = document.createElement('span'); p2.hidden = true; p2.textContent = 'Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence.';
       var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'bx-cmp-voir pt-hors'; b2.textContent = 'Voir le détail ▾'; b2.setAttribute('aria-expanded', 'false');
@@ -1170,7 +1170,7 @@ dash.calc('duels_recents', {
     }).sort(function (x, y) { return y.m - x.m; });
     if (L30.length > rows.length) {
       var tt = document.createElement('div'); tt.className = 'bx-duels30';
-      tt.innerHTML = '<h3>Tous les duels testés ces 30 jours</h3><p class="bx-note">Face à ' + esc(rows[0].candidat_rn) + ', score de l\'adversaire : moyenne des sondages dont le terrain finit entre le ' + esc(jf(deb30)) + ' et le ' + esc(jf(fin)) + ', et le dernier sondage qui a testé ce duel. Un institut ne teste pas tous les duels.</p>' +
+      tt.innerHTML = '<h3>Tous les duels testés ces 30 jours</h3><p class="bx-note replie">Face à ' + esc(rows[0].candidat_rn) + ', score de l\'adversaire : moyenne des sondages dont le terrain finit entre le ' + esc(jf(deb30)) + ' et le ' + esc(jf(fin)) + ', et le dernier sondage qui a testé ce duel. Un institut ne teste pas tous les duels.</p>' +
         '<table><thead><tr><th scope="col">Face à ' + esc(rows[0].candidat_rn) + '</th><th scope="col">Moyenne</th><th scope="col">Dernier sondage</th></tr></thead><tbody>' +
         L30.map(function (d) { return '<tr><th scope="row"><i style="background:' + colorOf(d.a) + '"></i>' + esc(d.a) + '</th><td><b>' + BX.pct(d.m) + '</b> <small>' + d.n + ' sondage' + (d.n > 1 ? 's' : '') + '</small></td><td>' + BX.pct(+d.der.score_adversaire) + ' <small>' + esc(d.der.institut) + ', ' + esc(jf(d.der.date)) + '</small></td></tr>'; }).join('') + '</tbody></table>';
       box.appendChild(tt);
