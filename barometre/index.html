@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="af146bf8c3f6">
+<meta name="concret-version" content="fdac080322b8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -206,6 +206,13 @@ details.bx-method[open] summary { margin-bottom: 10px; }
 .bx-cmp-c button { flex: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-fg); padding: 3px 10px; min-height: 30px; border-radius: 8px; border: 1px solid var(--color-border-line); background: var(--color-bg); cursor: pointer; }
 .bx-cmp-c button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-panel); border-color: var(--color-fg); }
 .bx-cmp-qui { margin-top: -2px; } #chart-cmp { min-height: 330px; } #cmp-exc { font-size: 12px; line-height: 1.4; }
+.bx-duels30 { margin-top: 14px; border-top: 1px solid var(--color-border-line); padding-top: 10px; }
+.bx-duels30 h3 { font-size: 15px; margin: 0 0 2px; }
+.bx-duels30 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.bx-duels30 th, .bx-duels30 td { text-align: left; padding: 4px 6px 4px 0; font-size: 14px; vertical-align: baseline; border-bottom: 1px solid var(--color-border-line); }
+.bx-duels30 thead th { font-size: 11.5px; font-weight: 500; color: var(--color-fg-muted); }
+.bx-duels30 tbody th { font-weight: 600; white-space: nowrap; } .bx-duels30 tbody th i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.bx-duels30 small { display: block; color: var(--color-fg-muted); font-size: 12px; line-height: 1.3; }
 .bx-cmp-t table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .bx-cmp-t { max-width: 420px; }
 .bx-cmp-t th, .bx-cmp-t td { text-align: left; padding: 3px 6px 3px 0; vertical-align: baseline; font-size: 13.5px; line-height: 1.35; }
@@ -1147,6 +1154,21 @@ dash.calc('duels_recents', {
     var en2 = document.createElement('p'); en2.className = 'bx-note';
     en2.textContent = 'Écart du score de ' + rows[0].candidat_rn + ', en points : avec la moyenne des sondages des 30 jours précédents' + (inst ? (prevI ? ', et avec le sondage ' + inst + ' précédent (terrain fini le ' + jf(prevI) + ')' : ' ; pas de sondage ' + inst + ' dans les 60 jours précédents, donc pas d\'écart avec le même institut') : '') + '.' + (sans2.length ? ' ' + et(sans2) + ' : duel pas testé dans les 30 jours précédents (—).' : '') + (sansI2.length ? ' ' + et(sansI2) + ' : pas testé au sondage ' + inst + ' précédent (—).' : '') + (inst ? ' Chaque institut mesure à sa façon : l\'écart avec le même institut enlève cette différence.' : '');
     box.appendChild(en2);
+    // Tous les duels testés ces 30 jours (choix de l'éditeur, 6 décembre 2026) : un institut ne teste pas tous les duels ;
+    // pour chacun, la moyenne des sondages des 30 jours qui finissent avec le dernier sondage (les 15 plus récents au plus,
+    // la même règle que partout sur le Baromètre), et le dernier sondage qui l'a testé.
+    var D30 = {}; T2.forEach(function (q) { if (q.candidat_rn === rows[0].candidat_rn && q.date <= fin && q.date >= deb30) (D30[q.adversaire] = D30[q.adversaire] || []).push(q); });
+    var L30 = Object.keys(D30).map(function (a) {
+      var w = BX.fen(D30[a].map(function (q) { return { date: q.date, v: +q.score_adversaire, q: q }; })), der = w.reduce(function (x, y) { return y.date > x.date ? y : x; });
+      return { a: a, m: Math.round(w.reduce(function (x, y) { return x + y.v; }, 0) / w.length * 10) / 10, n: w.length, der: der.q };
+    }).sort(function (x, y) { return y.m - x.m; });
+    if (L30.length > rows.length) {
+      var tt = document.createElement('div'); tt.className = 'bx-duels30';
+      tt.innerHTML = '<h3>Tous les duels testés ces 30 jours</h3><p class="bx-note">Face à ' + esc(rows[0].candidat_rn) + ', score de l\'adversaire : moyenne des sondages dont le terrain finit entre le ' + esc(jf(deb30)) + ' et le ' + esc(jf(fin)) + ', et le dernier sondage qui a testé ce duel. Un institut ne teste pas tous les duels.</p>' +
+        '<table><thead><tr><th scope="col">Face à ' + esc(rows[0].candidat_rn) + '</th><th scope="col">Moyenne</th><th scope="col">Dernier sondage</th></tr></thead><tbody>' +
+        L30.map(function (d) { return '<tr><th scope="row"><i style="background:' + colorOf(d.a) + '"></i>' + esc(d.a) + '</th><td><b>' + BX.pct(d.m) + '</b> <small>' + d.n + ' sondage' + (d.n > 1 ? 's' : '') + '</small></td><td>' + BX.pct(+d.der.score_adversaire) + ' <small>' + esc(d.der.institut) + ', ' + esc(jf(d.der.date)) + '</small></td></tr>'; }).join('') + '</tbody></table>';
+      box.appendChild(tt);
+    }
     var part = rows.filter(function (r) { return r.n < P.length; });
     if (part.length) { var w = document.createElement('p'); w.className = 'bx-note'; w.textContent = '* ' + et(part.map(function (r) { return r.candidat_rn + '–' + r.adversaire + ' (' + r.n + ' sur ' + P.length + ')'; })) + ' : duel testé dans une partie de ces sondages seulement ; moyenne des sondages où il figure.'; box.appendChild(w); }
     if (P.length > 1) { var ul = document.createElement('ul'); ul.className = 'bx-note bx-lastsrc'; ul.innerHTML = P.map(function (p) { return '<li>' + mentionCourte(p) + '</li>'; }).join(''); box.appendChild(ul); var cs = document.createElement('p'); cs.className = 'bx-note mentions'; cs.textContent = 'Notices consultables à la Commission des sondages (marge d\'erreur selon le score).'; box.appendChild(cs); }
