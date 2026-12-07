@@ -62,12 +62,15 @@ def liste():
     out, vus = [], set()
     # Liens des notices : « /notices/medias/fichiers/add/N » jusqu'au 3 décembre 2026, puis « /medias/fichiers/add/N », puis
     # « /medias/fichiers/open/N » (le 5 décembre 2026 ; « add » ne renvoie plus le PDF) : une seule forme, celle qui marche.
-    for h, t in re.findall(r'href="((?:/notices)?/medias/fichiers/(?:add|open)/\d+)"[^>]*>(.*?)</a>', s, re.S):
-        h = '/medias/fichiers/open/' + h.rsplit('/', 1)[1]
+    # La forme exacte des liens change souvent (« add », « open », avec ou sans « /notices » ou « /medias/fichiers ») : on suit
+    # le lien tel que la page le donne, pourvu qu'il finisse par « /open/N » ou « /add/N » (« open » d'abord, « add » ne
+    # renvoie plus toujours le PDF).
+    for h, t in re.findall(r'href="(/[\w/-]*?/(?:add|open)/\d+)"[^>]*>(.*?)</a>', s, re.S):
+        h = re.sub(r'/add/(\d+)$', r'/open/\1', h)
         t = html.unescape(re.sub(r'<[^>]+>|\s+', ' ', t)).strip()
         m = re.search(r'(\d{1,2})(?:er)?\s+([a-zéû]+)\s*$', t, re.I)
-        if m and m.group(2).lower() in MOIS and h not in vus:
-            vus.add(h)
+        if m and m.group(2).lower() in MOIS and h.rsplit('/', 1)[1] not in vus:
+            vus.add(h.rsplit('/', 1)[1])
             out.append({'add': CDS + h, 'titre': t, 'jour': int(m.group(1)), 'mois': MOIS[m.group(2).lower()]})
     return out
 
