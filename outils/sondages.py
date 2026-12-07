@@ -66,7 +66,6 @@ def liste():
     # le lien tel que la page le donne, pourvu qu'il finisse par « /open/N » ou « /add/N » (« open » d'abord, « add » ne
     # renvoie plus toujours le PDF).
     for h, t in re.findall(r'href="(/[\w/-]*?/(?:add|open)/\d+)"[^>]*>(.*?)</a>', s, re.S):
-        h = re.sub(r'/add/(\d+)$', r'/open/\1', h)
         t = html.unescape(re.sub(r'<[^>]+>|\s+', ' ', t)).strip()
         m = re.search(r'(\d{1,2})(?:er)?\s+([a-zéû]+)\s*$', t, re.I)
         if m and m.group(2).lower() in MOIS and h.rsplit('/', 1)[1] not in vus:
@@ -84,7 +83,16 @@ def texte(n):
     neuf = lambda u: u.replace('/notices/files/notices/', '/files/notices/')
     if os.path.exists(f):
         return open(f, encoding='utf-8').read(), neuf(open(f + '.url', encoding='utf-8').read())
-    url = redirection(n['add'])
+    # Le lien tel que la page le donne d'abord, puis les autres formes déjà vues (le 7 décembre 2026, retour à
+    # « /notices/medias/fichiers/add/N », et « /open/N » renvoie vers la page de connexion) : seule compte une
+    # redirection vers un PDF de notice.
+    num = n['add'].rsplit('/', 1)[1]
+    url = None
+    for u in [n['add']] + [CDS + f % num for f in ('/notices/medias/fichiers/add/%s', '/medias/fichiers/add/%s',
+                                                    '/medias/fichiers/open/%s', '/notices/open/%s')]:
+        r = redirection(u)
+        if r and '/notices/' in r and r.lower().endswith('.pdf'):
+            url = r; break
     if not url:
         return '', ''
     url = neuf(url)
