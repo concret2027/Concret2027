@@ -209,6 +209,18 @@ def marge(t, echantillon):
         sous = [x for x in tab if x[0] <= n] or tab
         r = max(sous, key=lambda x: x[0])
         return min(r[1]), max(r[1]), 'tableau (base %d, ligne %d)' % (n, r[0])
+    # Marge écrite à côté de chaque score (Ifop, décembre 2026 : colonnes « Résultats publiés » et « Marge d'erreur
+    # (± X,X points) ») : la plus petite et la plus grande des marges données pour les intentions de vote.
+    if re.search(r"R[ée]sultats publi[ée]s\s+Marge d.erreur", plat, re.I) and '± X,X points' in plat:
+        v, dans = [], False
+        for l in lignes:
+            if re.match(r"Les intentions de vote (?:à|au) ", l): dans = True
+            elif l.startswith('TOTAL'): dans = False
+            elif dans:
+                m2 = re.match(r"[A-ZÉ][^\d]{2,40}? (?:\d{1,2}(?:,\d)?|-) (\d,\d)$", l)
+                if m2: v.append(_f(m2.group(1)))
+        if len(v) >= 5:
+            return min(v), max(v), 'marge de chaque score'
     # Tableau illisible dans le PDF mais échantillon cité (« Pour un échantillon de 901 et 683 personnes ») : les
     # valeurs du tableau sont celles de la formule standard à 95 %, de 5 % à 50 % ; on la reprend pour le premier cité.
     me = re.search(r"Pour un [ée]chantillon de (\d[\d  ]*\d)(?: et| ,|,| personnes)", plat)
