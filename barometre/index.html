@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="7c9ad3936cf9">
+<meta name="concret-version" content="8a973efc55f8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -1030,7 +1030,13 @@ dash.calc('duels_recents', {
     var inst = P.every(function (q) { return q.institut === P[0].institut; }) ? P[0].institut : null, prevI = null, vI = {};
     if (inst) {
       var debI = new Date(Date.parse(fin) - 60 * 864e5).toISOString().slice(0, 10), TI = ((dash.data('sondages_t1') || {}).data || []).filter(function (r) { return r.institut === inst && r.date < fin && r.date >= debI; });
-      TI.forEach(function (r) { if (!prevI || r.date > prevI) prevI = r.date; });
+      // Même série d'abord (choix de l'éditeur, 10 décembre 2026) : un institut peut mener plusieurs baromètres (OpinionWay pour
+      // Les Échos et pour CNews) ; la vague précédente est celle du même commanditaire, sinon celle de l'institut.
+      var mots = function (date) { var n = ((dash.data('sondages_notices') || {}).data || []).filter(function (x) { return x.date === date && x.institut === inst; })[0];
+        return n ? (n.commanditaire || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && ['les', 'pour', 'presse', 'regionale', 'titres', 'des', 'and'].indexOf(w) < 0; }) : []; };
+      var mN = mots(fin), serie = function (date) { var m = mots(date); return mN.some(function (w) { return m.indexOf(w) >= 0; }); };
+      TI.forEach(function (r) { if (serie(r.date) && (!prevI || r.date > prevI)) prevI = r.date; });
+      if (!prevI) TI.forEach(function (r) { if (!prevI || r.date > prevI) prevI = r.date; });
       TI.forEach(function (r) { if (r.date === prevI) vI[r.candidat] = +r.score; });
     }
     // Écart avec le même institut, à hypothèses égales (choix de l'éditeur, 1er décembre 2026) : la moyenne d'un sondage dépend des
@@ -1045,6 +1051,19 @@ dash.calc('duels_recents', {
         // Hypothèse « posée dans les deux vagues » : même nom chez l'institut, sinon exactement les mêmes candidats.
         var sig = function (h) { return Object.keys(h.s).sort().join('+'); }, so = {}; ko.forEach(function (k) { so[sig(Ho[k])] = k; });
         kn.forEach(function (k) { if (!Ho[k] && so[sig(Hn[k])]) Ho[k] = Ho[so[sig(Hn[k])]]; });
+        // Sinon, la même hypothèse à des candidats près testés sous 3 % (choix de l'éditeur, 10 décembre 2026) : ces candidats
+        // n'ont pas d'écart (—), les autres sont comparés ; c'est dit sous le tableau.
+        var ajouts = {};
+        kn.forEach(function (k) {
+          if (Ho[k]) return; var best = null, bd = null;
+          ko.forEach(function (o) {
+            var a = Hn[k].s, b = Ho[o].s, d = [], ok = true;
+            Object.keys(a).forEach(function (c) { if (b[c] == null) { if (a[c] < 3) d.push(c); else ok = false; } });
+            Object.keys(b).forEach(function (c) { if (a[c] == null) { if (b[c] < 3) d.push(c); else ok = false; } });
+            if (ok && d.length && (!bd || d.length < bd.length)) { best = o; bd = d; }
+          });
+          if (best) { Ho[k] = Ho[best]; bd.forEach(function (c) { ajouts[c] = 1; }); }
+        });
         var com = kn.filter(function (k) { return Ho[k]; }); vI = {}; hyI = {};
         if (com.length) {
           var cs = {}; com.forEach(function (k) { Object.keys(Hn[k].s).forEach(function (c) { cs[c] = 1; }); });
@@ -1054,7 +1073,7 @@ dash.calc('duels_recents', {
               hyI[c] = ks.reduce(function (x, k) { return x + Hn[k].s[c] - Ho[k].s[c]; }, 0) / ks.length;
             }
           });
-          hyNote = ' L\'écart avec le sondage ' + inst + ' précédent ne compare que ' + (com.length > 1 ? 'les ' + com.length + ' hypothèses posées' : 'l\'hypothèse posée') + ' dans les deux vagues (' + com.map(function (k) { return '« ' + Hn[k].lib + ' »'; }).join(', ') + ') : la moyenne de toutes les hypothèses mélangerait des enquêtes différentes.';
+          hyNote = ' L\'écart avec le sondage ' + inst + ' précédent ne compare que ' + (com.length > 1 ? 'les ' + com.length + ' hypothèses posées' : 'l\'hypothèse posée') + ' dans les deux vagues (' + com.map(function (k) { return '« ' + Hn[k].lib + ' »'; }).join(', ') + ') : la moyenne de toutes les hypothèses mélangerait des enquêtes différentes.' + (Object.keys(ajouts).length ? ' Hypothèses rapprochées malgré ' + et(Object.keys(ajouts).sort()) + ', ' + (Object.keys(ajouts).length > 1 ? 'testés' : 'testé') + ' sous 3 % dans une seule des deux vagues.' : '');
         } else hyNote = ' Aucune hypothèse de ce sondage n\'a été posée au sondage ' + inst + ' précédent : pas d\'écart avec le même institut (—).';
       } else {
         var cnt = function (date) { var o = {}; ((dash.data('sondages_t1') || {}).data || []).forEach(function (r) { if (r.date === date && r.institut === inst) o[r.candidat] = r.hypotheses; }); return o; };
