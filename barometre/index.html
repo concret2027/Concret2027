@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="8a973efc55f8">
+<meta name="concret-version" content="a3644aaf15ea">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -1262,7 +1262,7 @@ dash.calc('duels_recents', {
     drawEventMarks(svg, x, 12, events, x.domain()[0], H - 28);
     svg.append('g').selectAll('circle').data(data).join('circle').attr('cx', function (r) { return x(r.d); }).attr('cy', function (r) { return y(r.v); }).attr('r', 2.5)
       .attr('fill', function (r) { return colOf[r.k].col; }).attr('fill-opacity', .3);
-    var labs = [], TR = [];
+    var labs = [], TR = [], dMax = d3.max(data, function (r) { return r.d; });
     CANDS.forEach(function (c) {
       var tr = trend.filter(function (t) { return t.candidat === c.key; }).map(function (t) { return { d: BX.day(t.date), v: +t.valeur, seg: t.segment }; });
       d3.groups(tr, function (t) { return t.seg; }).forEach(function (g) {
@@ -1274,12 +1274,14 @@ dash.calc('duels_recents', {
         if (g[0] === 'Bardella' && pts.length) { var lb = pts[pts.length - 1]; var tb = svg.append('text').attr('x', x(lb.d) - 4).attr('y', y(lb.v) - 7).attr('text-anchor', 'end').attr('fill', c.col).style('font-size', '11px').style('font-weight', 600).text('Jordan Bardella'); if (x(lb.d) - 4 - tb.node().getComputedTextLength() < mL + 2) tb.attr('x', mL + 2).attr('text-anchor', 'start'); }
       });
       var lastAll = tr.sort(function (a, b) { return a.d - b.d; })[tr.length - 1];
-      if (lastAll && lastAll.seg !== 'Bardella') labs.push({ c: c, y: y(lastAll.v), v: lastAll.v, x: x(lastAll.d) });
+      // Un candidat absent des derniers sondages : sa courbe s'arrête au dernier qui l'a testé, et son étiquette dit cette date.
+      if (lastAll && lastAll.seg !== 'Bardella') labs.push({ c: c, y: y(lastAll.v), v: lastAll.v, x: x(lastAll.d), au: +lastAll.d < +dMax ? lastAll.d : null });
     });
     labs.sort(function (a, b) { return a.y - b.y; });
-    for (var i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 14) labs[i].y = labs[i - 1].y + 14;
-    svg.append('g').selectAll('text').data(labs).join('text').attr('x', W - mR + 6).attr('y', function (l) { return l.y + 4; }).attr('fill', function (l) { return l.c.col; })
+    for (var i = 1; i < labs.length; i++) { var h = labs[i - 1].au ? 26 : 14; if (labs[i].y - labs[i - 1].y < h) labs[i].y = labs[i - 1].y + h; }
+    var gl = svg.append('g').selectAll('text').data(labs).join('text').attr('x', W - mR + 6).attr('y', function (l) { return l.y + 4; }).attr('fill', function (l) { return l.c.col; })
       .style('font-size', 'var(--cds-font-size-caption)').style('font-weight', 600).text(function (l) { return l.c.label + ' ' + BX.pct(l.v); });
+    gl.filter(function (l) { return l.au; }).append('tspan').attr('x', W - mR + 6).attr('dy', 13).style('font-weight', 400).style('font-size', '11px').text(function (l) { return 'dernier test : ' + BX.fmtJour(l.au); });
     var allD = []; TR.forEach(function (s) { s.pts.forEach(function (q) { allD.push(+q.d); }); });
     allD = Array.from(new Set(allD)).sort(function (a, b) { return a - b; }).map(function (v) { return new Date(v); });
     xhair(svg, box, W, 34, H - 28, function (sx) {
