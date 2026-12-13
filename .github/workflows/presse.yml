@@ -75,4 +75,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sleep 1680
-          gh workflow run presse.yml --ref main -R "${{ github.repository }}" -f chaine=oui
+          # GitHub répond parfois par une erreur passagère (HTTP 500, 13 décembre 2026) : la chaîne s'arrêtait. Jusqu'à 5 essais.
+          for i in 1 2 3 4 5; do
+            gh workflow run presse.yml --ref main -R "${{ github.repository }}" -f chaine=oui && exit 0
+            sleep $((i * 20))
+          done
+          exit 1
