@@ -18,7 +18,7 @@ Chaque candidat est cherché par son nom de famille (règle dans presse_noms.jso
 sont relus avec la règle en vigueur (les chapeaux, non gardés, gardent ce qui y a été trouvé au relevé).
 Bibliothèque standard seulement. Jamais de saisie à la main.
 """
-import concurrent.futures as cf, datetime as dt, email.utils, html, json, os, re, sys, unicodedata, urllib.request
+import concurrent.futures as cf, datetime as dt, email.utils, gzip, html, json, os, re, sys, unicodedata, urllib.request
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
@@ -465,8 +465,12 @@ def main():
     sources = json.load(open(SOURCES, encoding='utf-8'))['sources']
     noms_cfg = json.load(open(NOMS, encoding='utf-8'))
     archive = {'articles': [], 'releves': []}
-    if chemin and os.path.exists(chemin):
-        archive = json.load(open(chemin, encoding='utf-8'))
+    # Archive compressée (.json.gz) : en clair, elle dépassait la limite de 100 Mo par fichier de GitHub (12 décembre 2026).
+    lu = chemin if chemin and os.path.exists(chemin) else None
+    if not lu and chemin and chemin.endswith('.gz') and os.path.exists(chemin[:-3]):
+        lu = chemin[:-3]  # ancienne archive en clair, lue une fois puis réécrite compressée
+    if lu:
+        archive = json.load(gzip.open(lu, 'rt', encoding='utf-8') if lu.endswith('.gz') else open(lu, encoding='utf-8'))
     maintenant = dt.datetime.now(dt.timezone.utc).replace(second=0, microsecond=0)
     regs, sans = regles(noms_cfg, candidats_sondages(maintenant.astimezone(PARIS).date()))
     noms = compile_noms(regs, noms_cfg.get('autorises', []))
@@ -482,7 +486,8 @@ def main():
         print('  indisponible :', e['media'], '·', e['erreur'])
     if '--ecrire' in a and chemin:
         tmp = chemin + '.tmp'
-        json.dump(archive, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        with (gzip.open(tmp, 'wt', encoding='utf-8', compresslevel=6) if chemin.endswith('.gz') else open(tmp, 'w', encoding='utf-8')) as f:
+            json.dump(archive, f, ensure_ascii=False, separators=(',', ':'))
         os.replace(tmp, chemin)
     besoin = '--agreger' in a
     if '--agreger-si-besoin' in a:
