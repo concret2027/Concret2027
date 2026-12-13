@@ -459,18 +459,64 @@ def agreger(archive, sources, noms_cfg, regs, sans, noms=None):
     }
 
 
+# L'archive : un fichier pour l'état du relevé (relevés, suivis, GDELT) et un fichier par jour pour les articles
+# (presse_articles/AAAA-MM-JJ.json, jour UTC où l'article a été vu), en clair pour que git n'enregistre que les ajouts.
+# Un seul fichier a dépassé la limite de 100 Mo par fichier de GitHub le 12 décembre 2026 ; un jour pèse environ 3 Mo.
+ALERTE_MO = 50  # au-delà, le relevé s'arrête en erreur, bien avant la limite de GitHub (100 Mo)
+
+
+def _lire(f):
+    return json.load(gzip.open(f, 'rt', encoding='utf-8') if f.endswith('.gz') else open(f, encoding='utf-8'))
+
+
+def _ecrire(obj, f):
+    tmp = f + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as o:
+        json.dump(obj, o, ensure_ascii=False, separators=(',', ':'))
+        o.write('\n')
+    os.replace(tmp, f)
+    mo = os.path.getsize(f) / 1e6
+    if mo > ALERTE_MO:
+        sys.exit('ALERTE : %s pèse %.1f Mo (limite de GitHub : 100 Mo) : découper l\'archive plus finement' % (f, mo))
+
+
+def _dossier(chemin):
+    return os.path.join(os.path.dirname(chemin) or '.', 'presse_articles')
+
+
+def lire_archive(chemin):
+    archive = {'articles': [], 'releves': []}
+    for f in (chemin, chemin + '.gz'):  # .gz : archive compressée du 13 décembre 2026, reprise une fois
+        if os.path.exists(f):
+            archive = _lire(f)
+            break
+    archive.setdefault('articles', [])  # ancienne archive d'un seul fichier : ses articles sont repris
+    vus = {(x.get('lien'), x.get('vu')) for x in archive['articles']}
+    d = _dossier(chemin)
+    if os.path.isdir(d):
+        for n in sorted(os.listdir(d)):
+            if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', n):
+                archive['articles'] += [x for x in _lire(os.path.join(d, n)) if (x.get('lien'), x.get('vu')) not in vus]
+    return archive
+
+
+def ecrire_archive(archive, chemin):
+    d = _dossier(chemin)
+    os.makedirs(d, exist_ok=True)
+    par_jour = {}
+    for x in archive['articles']:
+        par_jour.setdefault(x['vu'][:10], []).append(x)
+    for j, lst in sorted(par_jour.items()):
+        _ecrire(lst, os.path.join(d, j + '.json'))
+    _ecrire({k: v for k, v in archive.items() if k != 'articles'}, chemin)
+
+
 def main():
     a = sys.argv[1:]
     chemin = a[a.index('--archive') + 1] if '--archive' in a else None
     sources = json.load(open(SOURCES, encoding='utf-8'))['sources']
     noms_cfg = json.load(open(NOMS, encoding='utf-8'))
-    archive = {'articles': [], 'releves': []}
-    # Archive compressée (.json.gz) : en clair, elle dépassait la limite de 100 Mo par fichier de GitHub (12 décembre 2026).
-    lu = chemin if chemin and os.path.exists(chemin) else None
-    if not lu and chemin and chemin.endswith('.gz') and os.path.exists(chemin[:-3]):
-        lu = chemin[:-3]  # ancienne archive en clair, lue une fois puis réécrite compressée
-    if lu:
-        archive = json.load(gzip.open(lu, 'rt', encoding='utf-8') if lu.endswith('.gz') else open(lu, encoding='utf-8'))
+    archive = lire_archive(chemin) if chemin else {'articles': [], 'releves': []}
     maintenant = dt.datetime.now(dt.timezone.utc).replace(second=0, microsecond=0)
     regs, sans = regles(noms_cfg, candidats_sondages(maintenant.astimezone(PARIS).date()))
     noms = compile_noms(regs, noms_cfg.get('autorises', []))
@@ -485,10 +531,7 @@ def main():
     for e in erreurs:
         print('  indisponible :', e['media'], '·', e['erreur'])
     if '--ecrire' in a and chemin:
-        tmp = chemin + '.tmp'
-        with (gzip.open(tmp, 'wt', encoding='utf-8', compresslevel=6) if chemin.endswith('.gz') else open(tmp, 'w', encoding='utf-8')) as f:
-            json.dump(archive, f, ensure_ascii=False, separators=(',', ':'))
-        os.replace(tmp, chemin)
+        ecrire_archive(archive, chemin)
     besoin = '--agreger' in a
     if '--agreger-si-besoin' in a:
         hier = (maintenant.astimezone(PARIS).date() - dt.timedelta(days=1)).isoformat()
