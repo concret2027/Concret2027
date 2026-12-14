@@ -96,12 +96,11 @@
       ];
       var der = function (s) { return s.pts.length ? s.pts[s.pts.length - 1] : null; };
       var p = der(S[0]), i = der(S[1]), t = der(S[2]);
-      var detail = function (q) { return q.de.map(function (x) { return esc(x.S.institut.replace('Toluna ', '').replace(' Interactive', '').replace('-Fiducial', '')) + (/RTL/.test(x.S.commanditaire) ? ' RTL' : /Opinion/.test(x.S.commanditaire) ? ' L\'Opinion' : '') + ' ' + nf(x.v) + ' %'; }).join(', '); };
       var lui = cur === 'Le Pen' ? 'elle' : 'lui';
       $('pot-resume').innerHTML = '<b>' + esc(full(cur)) + '</b> : ' +
-        (t ? '<b>' + nf(t.v) + ' %</b> d\'intentions de vote' : 'pas d\'intentions de vote') + ' ; ' +
-        (p ? '<b>' + nf(p.v) + ' %</b> disent pouvoir voter pour ' + lui + ' <span class="pot-de">(' + detail(p) + ')</span>' : 'potentiel non mesuré') + ' ; ' +
-        (i ? '<b>' + nf(i.v) + ' %</b> en ont une bonne opinion ou une image positive <span class="pot-de">(' + detail(i) + ')</span>' : 'popularité non mesurée') + '. <span class="pot-de">Moyennes au ' + dfr(last) + '.</span>';
+        (t ? '<b>' + nf(t.v) + ' %</b> d\'intentions de vote' : 'pas d\'intentions de vote') + ' · ' +
+        (p ? '<b>' + nf(p.v) + ' %</b> pourraient voter pour ' + lui : 'potentiel non mesuré') + ' · ' +
+        (i ? '<b>' + nf(i.v) + ' %</b> en ont une bonne opinion' : 'popularité non mesurée') + '. <span class="pot-de">Moyennes au ' + dfr(last) + '.</span>';
       dessine();
     }
     function dessine() {
@@ -145,6 +144,71 @@
         ConcretMenu.tableau(box, Object.keys(T).sort().map(function (k) { return { t: dfr(k), rows: T[k] }; }), 'intentions, potentiel et popularité de ' + full(cur));
       } catch (e) {}
     }
+
+    // « Partager la carte » : une image dessinée pour être partagée (1080 × 1350), avec les trois chiffres du candidat,
+    // ses trois courbes sur la période choisie, la date et les sources. Toujours sur fond clair.
+    function carte() {
+      var W = 1080, H = 1350, pad = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
+      var x = c.getContext('2d'), SANS = '"Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif', SERIF = '"Newsreader", Georgia, serif';
+      var FG = '#1a1a1a', MU = '#5f6368', LINE = '#dedbd2', BLEU = '#2f5bd3', cc = BX.col ? BX.col(cur, true) : col(cur), GR = '#64748b';
+      var lui = cur === 'Le Pen' ? 'elle' : 'lui';
+      x.fillStyle = '#f6f5f1'; x.fillRect(0, 0, W, H);
+      x.fillStyle = cc; x.fillRect(0, 0, W, 14);
+      x.textBaseline = 'alphabetic';
+      x.fillStyle = BLEU; x.font = '700 32px ' + SANS; x.fillText('Concret', pad, 92);
+      x.fillStyle = MU; x.font = '500 28px ' + SANS; x.textAlign = 'right'; x.fillText('Présidentielle 2027', W - pad, 92); x.textAlign = 'left';
+      x.fillStyle = FG; x.font = '500 76px ' + SERIF; x.fillText(full(cur), pad, 200);
+      x.fillStyle = MU; x.font = '400 30px ' + SANS; x.fillText('Intentions de vote, potentiel, popularité', pad, 248);
+      // Les trois chiffres.
+      var der = function (s) { return s.pts.length ? s.pts[s.pts.length - 1].v : null; };
+      var st = [{ s: S[2], c: cc, l1: 'd\'intentions', l2: 'de vote' }, { s: S[0], c: cc, l1: 'pourraient', l2: 'voter pour ' + lui }, { s: S[1], c: GR, l1: 'en ont une', l2: 'bonne opinion' }];
+      var cw = (W - 2 * pad) / 3;
+      st.forEach(function (o, k) {
+        var x0 = pad + k * cw, v = der(o.s);
+        x.strokeStyle = o.c; x.lineWidth = o.s.k === 'int' ? 7 : 6; x.setLineDash(o.s.dash ? o.s.dash.split(' ').map(function (n) { return n * 2.4; }) : []); x.lineCap = 'butt';
+        x.beginPath(); x.moveTo(x0, 312); x.lineTo(x0 + 80, 312); x.stroke(); x.setLineDash([]);
+        x.fillStyle = o.c; var fs = 84, tx = v == null ? '–' : nf(v) + ' %'; do { x.font = '700 ' + fs + 'px ' + SANS; fs -= 2; } while (x.measureText(tx).width > cw - 28 && fs > 40); x.fillText(tx, x0 - 3, 416);
+        x.fillStyle = FG; x.font = '400 29px ' + SANS; x.fillText(o.l1, x0, 466); x.fillText(o.l2, x0, 502);
+      });
+      // Les courbes.
+      var gT = 570, gB = 1030, gL = pad + 46, gR = W - pad;
+      var d1 = new Date(last), d0 = PER === 'tout' ? d3.min(S, function (s) { return s.pts.length ? s.pts[0].d : d1; }) : d3.utcMonth.offset(d1, -(+PER));
+      var V = S.map(function (s) { return { s: s, pts: s.pts.filter(function (q) { return q.d >= d0; }) }; });
+      var all = [].concat.apply([], V.map(function (o) { return o.pts; }));
+      var ymax = Math.max(10, Math.ceil((d3.max(all, function (q) { return q.v; }) || 10) / 10) * 10);
+      var X = d3.scaleUtc().domain([d0, d1]).range([gL, gR]), Y = d3.scaleLinear().domain([0, ymax]).range([gB, gT]);
+      x.font = '400 24px ' + SANS; x.textAlign = 'right';
+      Y.ticks(5).forEach(function (t) { x.strokeStyle = LINE; x.lineWidth = t === 0 ? 2 : 1; x.beginPath(); x.moveTo(gL, Y(t)); x.lineTo(gR, Y(t)); x.stroke(); x.fillStyle = MU; x.fillText(t + (t === ymax ? ' %' : ''), gL - 12, Y(t) + 8); });
+      x.textAlign = 'center';
+      var px = -1e9; X.ticks(6).forEach(function (t) { if (X(t) - px < 150) return; px = X(t); x.fillText(t.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric', timeZone: 'UTC' }), X(t), gB + 40); });
+      x.textAlign = 'left';
+      [V[1], V[0], V[2]].forEach(function (o) {
+        if (!o.pts.length) return; var s = o.s;
+        x.strokeStyle = s.k === 'img' ? GR : cc; x.lineWidth = s.k === 'int' ? 7 : 6; x.lineJoin = 'round'; x.lineCap = s.k === 'img' ? 'round' : 'butt';
+        x.setLineDash(s.k === 'img' ? [1, 13] : s.dash ? [16, 11] : []);
+        x.beginPath(); o.pts.forEach(function (q, n) { if (n) x.lineTo(X(q.d), Y(q.v)); else x.moveTo(X(q.d), Y(q.v)); }); x.stroke(); x.setLineDash([]);
+        var q = o.pts[o.pts.length - 1]; x.fillStyle = x.strokeStyle; x.beginPath(); x.arc(X(q.d), Y(q.v), 9, 0, 7); x.fill();
+      });
+      // Date, règle et sources.
+      var wrap = function (t, maxW) { var w = t.split(' '), L = [], l = ''; w.forEach(function (m) { var e = l ? l + ' ' + m : m; if (x.measureText(e).width > maxW && l) { L.push(l); l = m; } else l = e; }); if (l) L.push(l); return L; };
+      var srcs = function (g) { var par = {}, ordre = []; SRC[g].forEach(function (S0) { var n = S0.institut.replace('Toluna ', '').replace('-Fiducial', ''); if (!par[n]) { par[n] = []; ordre.push(n); } par[n].push(S0.commanditaire.replace('CommStrat et ', '')); }); return ordre.map(function (n) { return n + ' pour ' + par[n].join(' et '); }).join(', '); };
+      var y0 = 1112;
+      x.fillStyle = FG; x.font = '500 25px ' + SANS;
+      wrap('Moyennes au ' + dfr(last) + '. Trois questions différentes, qui ne s\'additionnent pas.', W - 2 * pad).forEach(function (l) { x.fillText(l, pad, y0); y0 += 34; });
+      x.fillStyle = MU; x.font = '400 22px ' + SANS; y0 += 4;
+      wrap('Intentions de vote : sondages de premier tour, moyenne sur 30 jours. Potentiel : ' + srcs('potentiel') + '. Popularité : ' + srcs('image') + '.', W - 2 * pad).slice(0, 3).forEach(function (l) { x.fillText(l, pad, y0); y0 += 30; });
+      x.fillStyle = BLEU; x.font = '700 32px ' + SANS; x.fillText('concret2027.fr/barometre', pad, H - 40);
+      return c;
+    }
+    var sb = $('pot-share');
+    if (sb) sb.addEventListener('click', function () {
+      if (!window.ConcretPartage || !ConcretPartage.image) return;
+      var l = sb.textContent; sb.textContent = 'Préparation…'; sb.disabled = true;
+      var f = document.fonts && document.fonts.load ? Promise.all(['700 32px "Inter Tight"', '400 30px "Inter Tight"', '500 76px "Newsreader"'].map(function (q) { return document.fonts.load(q).catch(function () {}); })) : Promise.resolve();
+      f.then(function () { return ConcretPartage.image(carte(), full(cur) + ' : intentions de vote, potentiel, popularité', sb); })
+        .then(function () { sb.textContent = l; }, function () { sb.textContent = 'L\'image n\'a pas pu être préparée. Réessayer'; })
+        .then(function () { sb.disabled = false; });
+    });
     maj();
     var lw = box.clientWidth; if (window.ResizeObserver) new ResizeObserver(function () { if (Math.abs(box.clientWidth - lw) > 30) { lw = box.clientWidth; dessine(); } }).observe(box);
   }
