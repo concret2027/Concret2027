@@ -44,8 +44,11 @@
     // Potentiel et image : moyenne des enquêtes. Chaque semaine (même calendrier que les intentions de vote), le dernier
     // chiffre de chaque enquête qui a testé le candidat, s'il a moins de 60 jours (ces enquêtes sont mensuelles ou
     // bimensuelles), puis la moyenne de ces chiffres. Le point n'est tracé que si chaque enquête qui a déjà testé le candidat
-    // a un chiffre récent : sinon une enquête seule ferait sauter la courbe (les niveaux diffèrent d'une enquête à l'autre).
-    var moyenne = function (L0, c) {
+    // a un chiffre récent. Pour la popularité, toutes les enquêtes qui testent le candidat doivent avoir un chiffre :
+    // Ifop (« bonne opinion ») est 10 à 15 points au-dessus d'Elabe (« image positive »), l'arrivée de l'un ferait
+    // monter la courbe sans que l'opinion ait bougé. Le potentiel (deux séries de Harris, à des niveaux proches) commence
+    // avec la première.
+    var moyenne = function (L0, c, toutes) {
       var L = L0.filter(function (S) { return S.vagues.some(function (v) { return v.valeurs[c] != null; }); });
       var out = [], debut = L.reduce(function (m, S) { return S.vagues.reduce(function (n, v) { return v.valeurs[c] != null && v.date < n ? v.date : n; }, m); }, '9999');
       for (var t = Date.parse(last); t >= Date.parse(debut); t -= 7 * J) {
@@ -56,7 +59,7 @@
           var w = S.vagues.filter(function (v) { return v.date <= d && v.date >= from && v.valeurs[c] != null; }).pop();
           if (w) vs.push({ S: S, vg: w, v: +w.valeurs[c] });
         });
-        if (vs.length && vs.length === dues) out.unshift({ d: new Date(d), v: vs.reduce(function (a, x) { return a + x.v; }, 0) / vs.length, de: vs });
+        if (vs.length && vs.length === (toutes ? L.length : dues)) out.unshift({ d: new Date(d), v: vs.reduce(function (a, x) { return a + x.v; }, 0) / vs.length, de: vs });
       }
       return out;
     };
@@ -76,7 +79,7 @@
     var lien = function (v) { return '<a href="' + esc(v.url) + '" rel="noopener">' + (v.notice ? 'notice ' + esc(v.notice) : 'rapport de l\'institut, vague ' + esc(String(v.rapport || '').replace('V', ''))) + '</a>'; };
     $('pot-sources').insertAdjacentHTML('beforeend',
       '<p><b>Intentions de vote</b> : sondages du premier tour du Baromètre, en % des suffrages exprimés ; chaque semaine, moyenne des scores du candidat dans les sondages des 30 jours précédents (15 au plus), comme sur la courbe du premier tour.</p>' +
-      '<p><b>Potentiel électoral</b> et <b>popularité</b> : chaque semaine, moyenne du dernier chiffre de chaque enquête ci-dessous (s\'il a moins de 60 jours) ; pas de point quand une enquête qui teste déjà le candidat n\'a pas de chiffre récent. Les questions ne sont pas les mêmes d\'une enquête à l\'autre : les niveaux diffèrent, et la moyenne les garde ensemble.</p>' +
+      '<p><b>Potentiel électoral</b> et <b>popularité</b> : chaque semaine, moyenne du dernier chiffre de chaque enquête ci-dessous (s\'il a moins de 60 jours). La popularité commence quand Ifop et Elabe ont tous deux un chiffre : Ifop est 10 à 15 points au-dessus d\'Elabe, et l\'arrivée de l\'un ferait monter la courbe sans que l\'opinion ait bougé. Le potentiel commence avec la série de L\'Opinion (avril 2025), la série RTL s\'y ajoute en mai 2026. Les questions ne sont pas les mêmes d\'une enquête à l\'autre : les niveaux diffèrent, et la moyenne les garde ensemble.</p>' +
       ['potentiel', 'image'].map(function (g) { return SRC[g].map(function (S) {
         return '<p><b>' + (g === 'potentiel' ? 'Potentiel' : 'Popularité') + ', ' + esc(S.institut) + ' pour ' + esc(S.commanditaire) + '</b> : « ' + esc(S.question) + ' » ; ' + esc(S.mesure) + '. Vagues : ' + S.vagues.map(function (v) { return esc(v.terrain) + ' (' + lien(v) + ')'; }).join(', ') + '.</p>';
       }).join(''); }).join('') +
@@ -88,7 +91,7 @@
       var c = col(cur);
       S = [
         { k: 'pot', nom: 'Potentiel', court: 'Potentiel', long: 'Pourraient voter pour ' + (cur === 'Le Pen' ? 'elle' : 'lui'), col: c, dash: '6 4', w: 2.5, pts: moyenne(SRC.potentiel, cur) },
-        { k: 'img', nom: 'Popularité', court: 'Popularité', long: 'En ont une bonne image', col: BX.c ? BX.c('#64748b') : '#64748b', dash: '2 4', w: 2.5, pts: moyenne(SRC.image, cur) },
+        { k: 'img', nom: 'Popularité', court: 'Popularité', long: 'En ont une bonne image', col: BX.c ? BX.c('#64748b') : '#64748b', dash: '2 4', w: 2.5, pts: moyenne(SRC.image, cur, true) },
         { k: 'int', nom: 'Intentions de vote', court: 'Intentions', long: 'Intentions de vote', col: c, dash: null, w: 3, pts: intentions(cur) }
       ];
       var der = function (s) { return s.pts.length ? s.pts[s.pts.length - 1] : null; };
@@ -118,7 +121,7 @@
         g.append('text').attr('x', mL - 6).attr('y', y(t) + 4).attr('text-anchor', 'end').text(t + (t === ymax ? ' %' : ''));
       });
       var tk = BX.mois ? BX.mois(x, W - mL - mR) : d3.utcMonth.every(2);
-      var px = -1e9; x.ticks(tk).forEach(function (t) { if (x(t) - px < 75) return; px = x(t); g.append('text').attr('x', x(t)).attr('y', H - 6).attr('text-anchor', 'middle').text(t.toLocaleDateString('fr-FR', { month: 'short', year: t.getUTCMonth() === 0 ? '2-digit' : undefined, timeZone: 'UTC' })); });
+      var px = -1e9; x.ticks(tk).forEach(function (t) { if (x(t) - px < 75) return; px = x(t); g.append('text').attr('x', x(t)).attr('y', H - 6).attr('text-anchor', 'middle').text(t.toLocaleDateString('fr-FR', { month: 'short', year: t.getUTCMonth() === 0 || (d1 - d0) > 300 * J ? '2-digit' : undefined, timeZone: 'UTC' })); });
       var line = d3.line().x(function (q) { return x(q.d); }).y(function (q) { return y(q.v); });
       var labels = [];
       V.forEach(function (o) {
