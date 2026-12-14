@@ -152,13 +152,41 @@ def lire_potentiel(t):
     return out
 
 
+def lire_image_classement(t):
+    """Rapports d'Elabe (site de l'institut) : « Le classement des personnalités », auprès de l'ensemble des Français ;
+    chaque ligne : nom, parts « très positive », « plutôt positive », … puis TOTAL POSITIVE et l'évolution. Le total
+    doit redonner la somme des deux premières parts (à 1 point près, arrondis), sinon la ligne n'est pas lue."""
+    # Le premier tableau qui suit la question est celui de l'ensemble des Français (les suivants : électorats).
+    q = 'Pour chacune des personnalités suivantes, indiquez si vous en avez une image positive ou une image négative'
+    i = t.find('Le classement des personnalités')
+    while i >= 0 and 'ensemble des Français' not in t[i:i + 300]:
+        i = t.find('Le classement des personnalités', i + 10)
+    if i < 0:
+        i = t.find(q)
+    if i < 0:
+        return None
+    k = t.find(q, i)
+    j = t.find(q, k + len(q)) if k >= 0 else -1
+    out = {}
+    for l in t[i:j if j > 0 else i + 20000].split('\n'):
+        l = re.sub(r'^\s*(?:Une image (?:très|plutôt) (?:positive|négative)|Sans opinion)\s{2,}', ' ', l)
+        g = re.match(r"\s*([A-ZÉÈ][A-Za-zÀ-ÿ'’.\- ]*?[a-zà-ÿ])\s{1,}(\d.*)$", l)
+        if not g:
+            continue
+        reste = re.sub(r'\s+(?:[+-]\d+|=|NP\*?)\s*$', '', g.group(2))
+        nb = [int(x) for x in re.findall(r'\d+', reste)]
+        if len(nb) >= 4 and abs(nb[0] + nb[1] - nb[-1]) <= 1:
+            out[nom(g.group(1))] = nb[-1]
+    return out if len(out) >= 10 else None
+
+
 def lire_image(t):
     """Le tableau « % total image positive » : chaque ligne « Prénom Nom   chiffre », après le titre du tableau."""
     m = None
     for m in re.finditer(r"TOTAL IMAGE", t):
         pass
     if not m:
-        return None
+        return lire_image_classement(t)
     out = {}
     vide = 0
     for l in t[m.end():].split('\n')[1:]:
@@ -171,7 +199,7 @@ def lire_image(t):
                 break
         elif out and not re.match(r"\s*\d+\s*$", l):
             break
-    return out if len(out) >= 10 else None
+    return out if len(out) >= 10 else lire_image_classement(t)
 
 
 def lire_potentiel_rtl(t):
@@ -211,6 +239,14 @@ def lire_image_ifop(t):
         out[nom(g.group(1))] = float(g.group(2).replace(',', '.'))
     if len(out) >= 10:
         return out
+    # Rapports publiés sur le site d'Ifop (2025-2026) : « Récapitulatif TOTAL « Bonne opinion » », une ligne par
+    # personnalité : rang, (rang du mois précédent), nom, total (évolution).
+    out = {}
+    if 'Récapitulatif TOTAL' in t:
+        for g in re.finditer(r"(?m)^\s*\d+\s+\((?:\d+|-|NP|nouveau|Nouveau)?\)\s+([A-ZÉÈ][A-Za-zÀ-ÿ'’.\- ]*?[a-zà-ÿ])\s{2,}(\d{1,2})% \(", t):
+            out.setdefault(nom(g.group(1)), float(g.group(2)))
+        if len(out) >= 10:
+            return out
     out, noms, acc, attente = {}, [], {}, None
     for l in t.split('\n'):
         segs = [re.sub(r'\s*\(Répondants.*?\)', '', x) for x in re.split(r'\s{3,}', l.strip())]
@@ -260,7 +296,7 @@ def rapports_toluna():
             if url in vus:
                 continue
             vus.add(url)
-            f = os.path.join(CACHE, 'toluna-' + re.sub(r'\W', '_', url.rsplit('/', 1)[1]) + '.txt')
+            f = os.path.join(CACHE, 'toluna-' + re.sub(r'\W', '_', url.rstrip('/').rsplit('/', 1)[1]) + '.txt')
             if not os.path.exists(f):
                 os.makedirs(CACHE, exist_ok=True)
                 pdf = f[:-4] + '.pdf'
@@ -274,6 +310,96 @@ def rapports_toluna():
             if vals and fin:
                 out.append({'date': fin, 'terrain': terr, 'notice': None, 'rapport': vague.group(1) if vague else 'rapport', 'url': url,
                             'valeurs': {COURT.get(x, x): v for x, v in sorted(vals.items(), key=lambda x: -x[1])}})
+    return out
+
+
+# Mois du « Tableau de bord des personnalités » d'Ifop (Paris Match et Sud Radio) que la Commission des sondages n'a
+# pas : rapport publié par Ifop sur son site (page de l'article du mois, sinon le fichier du mois à son adresse habituelle).
+IFOP = 'https://www.ifopgroup.com'
+MOIS_FR = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre']
+
+
+def _pdf_texte(url, prefixe):
+    f = os.path.join(CACHE, prefixe + re.sub(r'\W', '_', url.rstrip('/').rsplit('/', 1)[1]) + '.txt')
+    if not os.path.exists(f):
+        b = S.get_bin(url)
+        if not b.startswith(b'%PDF'):
+            return ''
+        os.makedirs(CACHE, exist_ok=True)
+        pdf = f[:-4] + '.pdf'
+        open(pdf, 'wb').write(b)
+        open(f, 'w', encoding='utf-8').write(subprocess.run(['pdftotext', '-layout', pdf, '-'], capture_output=True, text=True).stdout)
+        os.remove(pdf)
+    return open(f, encoding='utf-8').read()
+
+
+def rapports_ifop(debut=(2025, 4)):
+    out = []
+    a, m = debut
+    while (a, m) <= (date.today().year, date.today().month):
+        nomm = '%s-%d' % (MOIS_FR[m - 1], a)
+        urls = []
+        try:
+            page = S.get_bin('%s/article/tableau-de-bord-des-personnalites-%s' % (IFOP, nomm)).decode('utf-8', 'replace')
+            urls = sorted(set(re.findall(r'https://www\.ifop(?:group)?\.com/wp-content/uploads/[^"\']*personnalit[^"\']*\.pdf', page)))
+        except Exception:
+            pass
+        base = '%s/wp-content/uploads/%d/%02d/tableau-de-bord-des-personnalites-%s' % (IFOP, a, m, nomm)
+        urls += [base + '.pdf', base + '-.pdf']
+        for url in urls:
+            try:
+                t = _pdf_texte(url, 'ifop-')
+            except Exception:
+                t = ''
+            if not t:
+                continue
+            terr, fin = terrain(t) if t else (None, None)
+            vals = lire_image_ifop(t) if t else None
+            if vals and fin:
+                out.append({'date': fin, 'terrain': terr, 'notice': None, 'rapport': nomm.replace('-', ' '), 'url': url,
+                            'valeurs': {COURT.get(x, x): v for x, v in sorted(vals.items(), key=lambda x: -x[1])}})
+            break
+        m += 1
+        if m > 12:
+            a, m = a + 1, 1
+    return out
+
+ELABE_PAGES = ['barometre-politique-avril-2025', 'barometre-politique-mai-2025', 'barometre-politique-juin-2025',
+               'barometre-politique-juillet-2025', 'barometre-politique-aout2025', 'barometre-politique-septembre2025',
+               'barometre-politique-oct-2025', 'barometre-politique-nov-2025', 'lobservatoire-politique-decembre-2025',
+               'lobservatoire-politique-janvier-2026', 'lobservatoire-politique-fevrier-2026',
+               'lobservatoire-politique-mars-2026', 'lobservatoire-politique-avril-2026',
+               'lobservatoire-politique-mai-2026', 'lobservatoire-politique-juin-2026']
+
+
+def _mois_elabe(nom):
+    m = re.search(r'(avril|mai|juin|juillet|aout|septembre|oct|nov|decembre|janvier|fevrier|mars)-?(\d{4})$', nom)
+    mois = {'aout': 'août', 'oct': 'octobre', 'nov': 'novembre', 'decembre': 'décembre', 'fevrier': 'février'}
+    return '%s %s' % (mois.get(m.group(1), m.group(1)), m.group(2))
+
+
+def rapports_elabe():
+    """Vagues de l'Observatoire politique Elabe (Les Echos) lues dans le rapport publié sur elabe.fr."""
+    out = []
+    for nom in ELABE_PAGES:
+        try:
+            page = S.get_bin('https://elabe.fr/%s/' % nom).decode('utf-8', 'replace')
+        except Exception:
+            continue
+        urls = sorted(set(re.findall(r'https://elabe\.fr/fichier-pdf/[^"\'\s<>]+', page)))
+        for url in urls:
+            try:
+                t = _pdf_texte(url, 'elabe-')
+            except Exception:
+                t = ''
+            if not t:
+                continue
+            terr, fin = terrain(t)
+            vals = lire_image(t)
+            if vals and len(vals) >= 10 and fin:
+                out.append({'date': fin, 'terrain': terr, 'notice': None, 'rapport': _mois_elabe(nom),
+                            'url': url, 'valeurs': {COURT.get(x, x): v for x, v in sorted(vals.items(), key=lambda x: -x[1])}})
+                break
     return out
 
 
@@ -310,6 +436,18 @@ def main():
         res['potentiel'] += [v for v in rapports_toluna() if v['date'] not in dates]
     except Exception as e:
         print('Rapports de Toluna Harris Interactive illisibles :', e)
+    # Les mois d'Ifop absents de la Commission : rapport publié par Ifop (à moins de 15 jours d'une notice, c'est le même mois).
+    try:
+        dn = [date.fromisoformat(v['date']) for v in res['image_ifop']]
+        res['image_ifop'] += [v for v in rapports_ifop() if all(abs((date.fromisoformat(v['date']) - x).days) > 15 for x in dn)]
+    except Exception as e:
+        print("Rapports d'Ifop illisibles :", e)
+    # Les mois d'Elabe absents de la Commission : rapport publié par Elabe.
+    try:
+        dn = [date.fromisoformat(v['date']) for v in res['image']]
+        res['image'] += [v for v in rapports_elabe() if all(abs((date.fromisoformat(v['date']) - x).days) > 15 for x in dn)]
+    except Exception as e:
+        print("Rapports d'Elabe illisibles :", e)
     # Une vague par date (une notice déposée deux fois ne compte qu'une fois), la plus ancienne d'abord.
     for k in res:
         par = {}
