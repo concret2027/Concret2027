@@ -130,9 +130,21 @@ def lire_potentiel(t):
     if not m:
         return None
     out = {}
-    for l in m.group(1).split('\n'):
+    L = m.group(1).split('\n')
+    for k, l in enumerate(L):
         for g in re.finditer(r"([A-ZÉÈ][A-Za-zÀ-ÿ'’.\- ]*?[a-zà-ÿ])\s+(\d{1,2})(?:\s+[+-]\d+)?(?=\s{2,}|\s*$)", l):
             out[nom(g.group(1))] = int(g.group(2))
+        # Un nom sans chiffre sur sa ligne : la mise en page a mis son chiffre sur la ligne suivante ou précédente,
+        # juste à droite du nom (avant la colonne suivante). Seul un chiffre seul à cet endroit est pris.
+        for g in re.finditer(r"([A-ZÉÈ][a-zà-ÿ'’-]+(?:[ -](?:de |De |Le )?[A-ZÉÈ][A-Za-zÀ-ÿ'’-]+)+)(?=\s{2,}[A-ZÉÈ]|\s*$)", l):
+            n = nom(g.group(1))
+            if n in out:
+                continue
+            fin = g.end(); suite = re.search(r'[A-ZÉÈ]', l[fin:]); borne = fin + (suite.start() if suite else 45)
+            for v in (L[k + 1] if k + 1 < len(L) else '', L[k - 1] if k else ''):
+                x = [h for h in re.finditer(r'(?<![\d+-])(\d{1,2})(?!\d)', v) if fin - 2 <= h.start() <= borne]
+                if len(x) == 1 and not re.search(r'[A-Za-z]', v[fin:x[0].start()]):
+                    out[n] = int(x[0].group(1)); break
     # La note de lecture redonne le premier chiffre : contrôle de la lecture.
     lec = re.search(r"Note de lecture : (\d{1,2}) ?% des Français indiquent qu.ils pourraient voter pour ([^\n]+?) si", t)
     if lec and out.get(nom(lec.group(2))) != int(lec.group(1)):
@@ -228,6 +240,43 @@ def lire_image_ifop(t):
     return out if len(out) >= 10 else None
 
 
+# Vagues du « Suivi du potentiel électoral » (Toluna Harris Interactive pour CommStrat et L'Opinion) que la Commission
+# des sondages n'a pas en ligne : lues dans le rapport de l'institut, publié sur son site (pages « L'Opinion des Français
+# à l'égard de la Présidentielle »). Seulement pour une date que les notices n'ont pas.
+TOLUNA = 'https://tolunacorporate.com/fr/lopinion-des-francais-a-legard-de-la-presidentielle%s/'
+TOLUNA_PAGES = [''] + ['-%d' % i for i in range(2, 13)] + ['-vague-%d' % i for i in range(1, 13)]
+# Rapport qu'aucune de ces pages ne lie (trouvé par recherche sur le site de l'institut).
+TOLUNA_PDF = ['https://tolunacorporate.com/wp-content/uploads/2026/07/Rapport-Toluna-Suivi-du-potentiel-de-vote-a-la-presidentielle-Commstrat-V7-Juin-2026-3.pdf']
+
+
+def rapports_toluna():
+    vus, out = set(), []
+    for suf in TOLUNA_PAGES:
+        try:
+            page = S.get_bin(TOLUNA % suf).decode('utf-8', 'replace')
+        except Exception:
+            continue
+        for url in (TOLUNA_PDF if suf == '' else []) + re.findall(r'https://tolunacorporate\.com/wp-content/uploads/[^"\']*Suivi-du-potentiel[^"\']*\.pdf', page):
+            if url in vus:
+                continue
+            vus.add(url)
+            f = os.path.join(CACHE, 'toluna-' + re.sub(r'\W', '_', url.rsplit('/', 1)[1]) + '.txt')
+            if not os.path.exists(f):
+                os.makedirs(CACHE, exist_ok=True)
+                pdf = f[:-4] + '.pdf'
+                open(pdf, 'wb').write(S.get_bin(url))
+                open(f, 'w', encoding='utf-8').write(subprocess.run(['pdftotext', '-layout', pdf, '-'], capture_output=True, text=True).stdout)
+                os.remove(pdf)
+            t = open(f, encoding='utf-8').read()
+            terr, fin = terrain(t)
+            vals = lire_potentiel(t)
+            vague = re.search(r'-(V\d+)-', url)
+            if vals and fin:
+                out.append({'date': fin, 'terrain': terr, 'notice': None, 'rapport': vague.group(1) if vague else 'rapport', 'url': url,
+                            'valeurs': {COURT.get(x, x): v for x, v in sorted(vals.items(), key=lambda x: -x[1])}})
+    return out
+
+
 def main():
     ecrire = '--ecrire' in sys.argv
     ancien = {}
@@ -255,6 +304,12 @@ def main():
                                  'raison': 'dates du terrain illisibles dans la notice' if vals else 'tableau illisible dans la notice'}); continue
             res[k].append({'date': fin, 'terrain': terr, 'notice': num, 'url': url,
                            'valeurs': {COURT.get(x, x): v for x, v in sorted(vals.items(), key=lambda x: -x[1])}})
+    # Les vagues de L'Opinion absentes de la Commission : rapport de l'institut (à une date que les notices n'ont pas).
+    try:
+        dates = {v['date'] for v in res['potentiel']}
+        res['potentiel'] += [v for v in rapports_toluna() if v['date'] not in dates]
+    except Exception as e:
+        print('Rapports de Toluna Harris Interactive illisibles :', e)
     # Une vague par date (une notice déposée deux fois ne compte qu'une fois), la plus ancienne d'abord.
     for k in res:
         par = {}
@@ -270,7 +325,7 @@ def main():
         print('%s : %d vagues (%s)' % (k, len(vs), SERIES[k]['institut']))
         for v in vs:
             top = ', '.join('%s %s' % x for x in list(v['valeurs'].items())[:5])
-            print('  %s  notice %s  %d personnalités  %s' % (v['date'], v['notice'], len(v['valeurs']), top.replace('.0 ', ' ')))
+            print('  %s  %s  %d personnalités  %s' % (v['date'], 'notice ' + v['notice'] if v.get('notice') else 'rapport ' + v.get('rapport', ''), len(v['valeurs']), top.replace('.0 ', ' ')))
     vu = set()
     ecartees = [e for e in ecartees if not (e['notice'] in vu or vu.add(e['notice']))]
     for e in ecartees:

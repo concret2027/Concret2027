@@ -43,18 +43,20 @@
     };
     // Potentiel et image : moyenne des enquêtes. Chaque semaine (même calendrier que les intentions de vote), le dernier
     // chiffre de chaque enquête qui a testé le candidat, s'il a moins de 60 jours (ces enquêtes sont mensuelles ou
-    // bimensuelles), puis la moyenne de ces chiffres. Le point n'est tracé que si toutes ces enquêtes ont un chiffre :
-    // une enquête seule ferait sauter la courbe (les niveaux ne sont pas les mêmes d'une enquête à l'autre).
+    // bimensuelles), puis la moyenne de ces chiffres. Le point n'est tracé que si chaque enquête qui a déjà testé le candidat
+    // a un chiffre récent : sinon une enquête seule ferait sauter la courbe (les niveaux diffèrent d'une enquête à l'autre).
     var moyenne = function (L0, c) {
       var L = L0.filter(function (S) { return S.vagues.some(function (v) { return v.valeurs[c] != null; }); });
       var out = [], debut = L.reduce(function (m, S) { return S.vagues.reduce(function (n, v) { return v.valeurs[c] != null && v.date < n ? v.date : n; }, m); }, '9999');
       for (var t = Date.parse(last); t >= Date.parse(debut); t -= 7 * J) {
         var d = new Date(t).toISOString().slice(0, 10), from = new Date(t - 60 * J).toISOString().slice(0, 10), vs = [];
+        var dues = 0;
         L.forEach(function (S) {
+          if (S.vagues.some(function (v) { return v.date <= d && v.valeurs[c] != null; })) dues++;
           var w = S.vagues.filter(function (v) { return v.date <= d && v.date >= from && v.valeurs[c] != null; }).pop();
           if (w) vs.push({ S: S, vg: w, v: +w.valeurs[c] });
         });
-        if (vs.length && vs.length === L.length) out.unshift({ d: new Date(d), v: vs.reduce(function (a, x) { return a + x.v; }, 0) / vs.length, de: vs });
+        if (vs.length && vs.length === dues) out.unshift({ d: new Date(d), v: vs.reduce(function (a, x) { return a + x.v; }, 0) / vs.length, de: vs });
       }
       return out;
     };
@@ -71,12 +73,12 @@
     bc.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; cur = b.dataset.c; try { localStorage.setItem('concret-pot-cand', cur); } catch (x) {} maj(); });
     document.querySelectorAll('#pot-per button').forEach(function (b) { b.addEventListener('click', function () { PER = b.dataset.p; document.querySelectorAll('#pot-per button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); dessine(); }); });
     // Sources, sous le graphique (lues dans le fichier).
-    var lien = function (v) { return '<a href="' + esc(v.url) + '" rel="noopener">notice ' + esc(v.notice) + '</a>'; };
+    var lien = function (v) { return '<a href="' + esc(v.url) + '" rel="noopener">' + (v.notice ? 'notice ' + esc(v.notice) : 'rapport de l\'institut, vague ' + esc(String(v.rapport || '').replace('V', ''))) + '</a>'; };
     $('pot-sources').insertAdjacentHTML('beforeend',
       '<p><b>Intentions de vote</b> : sondages du premier tour du Baromètre, en % des suffrages exprimés ; chaque semaine, moyenne des scores du candidat dans les sondages des 30 jours précédents (15 au plus), comme sur la courbe du premier tour.</p>' +
-      '<p><b>Potentiel électoral</b> et <b>image positive</b> : chaque semaine, moyenne du dernier chiffre de chaque enquête ci-dessous (s\'il a moins de 60 jours), à partir de la date où toutes les enquêtes qui testent le candidat ont un chiffre. Les questions ne sont pas les mêmes d\'une enquête à l\'autre : les niveaux diffèrent, et la moyenne les garde ensemble.</p>' +
+      '<p><b>Potentiel électoral</b> et <b>popularité</b> : chaque semaine, moyenne du dernier chiffre de chaque enquête ci-dessous (s\'il a moins de 60 jours) ; pas de point quand une enquête qui teste déjà le candidat n\'a pas de chiffre récent. Les questions ne sont pas les mêmes d\'une enquête à l\'autre : les niveaux diffèrent, et la moyenne les garde ensemble.</p>' +
       ['potentiel', 'image'].map(function (g) { return SRC[g].map(function (S) {
-        return '<p><b>' + (g === 'potentiel' ? 'Potentiel' : 'Image') + ', ' + esc(S.institut) + ' pour ' + esc(S.commanditaire) + '</b> : « ' + esc(S.question) + ' » ; ' + esc(S.mesure) + '. Vagues : ' + S.vagues.map(function (v) { return esc(v.terrain) + ' (' + lien(v) + ')'; }).join(', ') + '.</p>';
+        return '<p><b>' + (g === 'potentiel' ? 'Potentiel' : 'Popularité') + ', ' + esc(S.institut) + ' pour ' + esc(S.commanditaire) + '</b> : « ' + esc(S.question) + ' » ; ' + esc(S.mesure) + '. Vagues : ' + S.vagues.map(function (v) { return esc(v.terrain) + ' (' + lien(v) + ')'; }).join(', ') + '.</p>';
       }).join(''); }).join('') +
       (P.ecartees && P.ecartees.length ? '<p>Non retenues : ' + P.ecartees.map(function (e) { return '<a href="' + esc(e.url) + '" rel="noopener">notice ' + esc(e.notice) + '</a> (' + esc(P.series[e.serie].institut) + '), ' + esc(e.raison); }).join(' ; ') + '.</p>' : '') +
       '<p>Lu dans les notices de la Commission des sondages, mis à jour le ' + dfr(P.mis_a_jour.slice(0, 10)) + '.</p>');
@@ -86,7 +88,7 @@
       var c = col(cur);
       S = [
         { k: 'pot', nom: 'Potentiel', court: 'Potentiel', long: 'Pourraient voter pour ' + (cur === 'Le Pen' ? 'elle' : 'lui'), col: c, dash: '6 4', w: 2.5, pts: moyenne(SRC.potentiel, cur) },
-        { k: 'img', nom: 'Image positive', court: 'Image', long: 'En ont une image positive', col: BX.c ? BX.c('#64748b') : '#64748b', dash: '2 4', w: 2.5, pts: moyenne(SRC.image, cur) },
+        { k: 'img', nom: 'Popularité', court: 'Popularité', long: 'En ont une bonne image', col: BX.c ? BX.c('#64748b') : '#64748b', dash: '2 4', w: 2.5, pts: moyenne(SRC.image, cur) },
         { k: 'int', nom: 'Intentions de vote', court: 'Intentions', long: 'Intentions de vote', col: c, dash: null, w: 3, pts: intentions(cur) }
       ];
       var der = function (s) { return s.pts.length ? s.pts[s.pts.length - 1] : null; };
@@ -96,7 +98,7 @@
       $('pot-resume').innerHTML = '<b>' + esc(full(cur)) + '</b> : ' +
         (t ? '<b>' + nf(t.v) + ' %</b> d\'intentions de vote' : 'pas d\'intentions de vote') + ' ; ' +
         (p ? '<b>' + nf(p.v) + ' %</b> disent pouvoir voter pour ' + lui + ' <span class="pot-de">(' + detail(p) + ')</span>' : 'potentiel non mesuré') + ' ; ' +
-        (i ? '<b>' + nf(i.v) + ' %</b> en ont une image positive <span class="pot-de">(' + detail(i) + ')</span>' : 'image non mesurée') + '. <span class="pot-de">Moyennes au ' + dfr(last) + '.</span>';
+        (i ? '<b>' + nf(i.v) + ' %</b> en ont une bonne opinion ou une image positive <span class="pot-de">(' + detail(i) + ')</span>' : 'popularité non mesurée') + '. <span class="pot-de">Moyennes au ' + dfr(last) + '.</span>';
       dessine();
     }
     function dessine() {
@@ -109,14 +111,14 @@
       var ymax = Math.max(10, Math.ceil((d3.max(all, function (q) { return q.v; }) || 10) / 10) * 10);
       var x = d3.scaleUtc().domain([d0, d1]).range([mL, W - mR]), y = d3.scaleLinear().domain([0, ymax]).range([H - mB, mT]);
       var svg = d3.select(box).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('role', 'img')
-        .attr('aria-label', 'Intentions de vote, potentiel électoral et image positive de ' + full(cur));
+        .attr('aria-label', 'Intentions de vote, potentiel électoral et popularité de ' + full(cur));
       var g = svg.append('g').attr('font-size', 12).attr('fill', 'var(--color-fg-muted)');
       y.ticks(5).forEach(function (t) {
         g.append('line').attr('x1', mL).attr('x2', W - mR).attr('y1', y(t)).attr('y2', y(t)).attr('stroke', 'var(--color-border-line)').attr('stroke-width', t === 0 ? 1 : .5);
         g.append('text').attr('x', mL - 6).attr('y', y(t) + 4).attr('text-anchor', 'end').text(t + (t === ymax ? ' %' : ''));
       });
       var tk = BX.mois ? BX.mois(x, W - mL - mR) : d3.utcMonth.every(2);
-      x.ticks(tk).forEach(function (t) { g.append('text').attr('x', x(t)).attr('y', H - 6).attr('text-anchor', 'middle').text(t.toLocaleDateString('fr-FR', { month: 'short', year: t.getUTCMonth() === 0 ? '2-digit' : undefined, timeZone: 'UTC' })); });
+      var px = -1e9; x.ticks(tk).forEach(function (t) { if (x(t) - px < 75) return; px = x(t); g.append('text').attr('x', x(t)).attr('y', H - 6).attr('text-anchor', 'middle').text(t.toLocaleDateString('fr-FR', { month: 'short', year: t.getUTCMonth() === 0 ? '2-digit' : undefined, timeZone: 'UTC' })); });
       var line = d3.line().x(function (q) { return x(q.d); }).y(function (q) { return y(q.v); });
       var labels = [];
       V.forEach(function (o) {
@@ -137,7 +139,7 @@
       }).join('');
       if (window.ConcretMenu && ConcretMenu.tableau) try {
         var T = {}; V.forEach(function (o) { o.pts.forEach(function (q) { var k = q.d.toISOString().slice(0, 10); (T[k] = T[k] || []).push({ n: o.s.nom, s: nf(q.v) + ' %' }); }); });
-        ConcretMenu.tableau(box, Object.keys(T).sort().map(function (k) { return { t: dfr(k), rows: T[k] }; }), 'intentions, potentiel et image positive de ' + full(cur));
+        ConcretMenu.tableau(box, Object.keys(T).sort().map(function (k) { return { t: dfr(k), rows: T[k] }; }), 'intentions, potentiel et popularité de ' + full(cur));
       } catch (e) {}
     }
     maj();
