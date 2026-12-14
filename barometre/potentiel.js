@@ -54,12 +54,12 @@
     document.querySelectorAll('#pot-per button').forEach(function (b) { b.addEventListener('click', function () { PER = b.dataset.p; document.querySelectorAll('#pot-per button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); dessine(); }); });
     // Sources, sous le graphique (lues dans le fichier).
     var lien = function (v) { return '<a href="' + esc(v.url) + '" rel="noopener">notice ' + esc(v.notice) + '</a>'; };
-    $('pot-sources').innerHTML =
+    $('pot-sources').insertAdjacentHTML('beforeend',
       '<p><b>Intentions de vote</b> : sondages du premier tour du Baromètre, en % des suffrages exprimés ; chaque semaine, moyenne des scores du candidat dans les sondages des 30 jours précédents (15 au plus), comme sur la courbe du premier tour.</p>' +
       '<p><b>Potentiel électoral</b> : ' + esc(SP.institut) + ' pour ' + esc(SP.commanditaire) + ', « ' + esc(SP.question) + ' » ; ' + esc(SP.mesure) + '. Vagues : ' + SP.vagues.map(function (v) { return esc(v.terrain) + ' (' + lien(v) + ')'; }).join(', ') + '.</p>' +
       '<p><b>Image positive</b> : ' + esc(SI.institut) + ' pour ' + esc(SI.commanditaire) + ', « ' + esc(SI.question) + ' » ; ' + esc(SI.mesure) + '. Vagues : ' + SI.vagues.map(function (v) { return esc(v.terrain) + ' (' + lien(v) + ')'; }).join(', ') + '.</p>' +
       (P.ecartees && P.ecartees.length ? '<p>Non retenue : ' + P.ecartees.map(function (e) { return 'notice ' + esc(e.notice) + ', ' + esc(e.raison); }).join(' ; ') + '.</p>' : '') +
-      '<p>Lu dans les notices de la Commission des sondages, mis à jour le ' + dfr(P.mis_a_jour.slice(0, 10)) + '.</p>';
+      '<p>Lu dans les notices de la Commission des sondages, mis à jour le ' + dfr(P.mis_a_jour.slice(0, 10)) + '.</p>');
     var S;
     function maj() {
       bc.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === cur ? 'true' : 'false'); });
