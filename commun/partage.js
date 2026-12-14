@@ -179,6 +179,14 @@
     var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(equiper, 200); }).observe(document.body, { childList: true, subtree: true });
   }
   // Une partie d'un bloc partagée seule par la page, avec son propre bouton (Baromètre : les articles de presse).
-  window.ConcretPartage = { partager: partager };
+  // Une image déjà dessinée par la page (Baromètre : la carte d'un candidat), partagée telle quelle.
+  function image(c, t, btn) {
+    return new Promise(function (ok) { c.toBlob(ok, 'image/png'); }).then(function (b) {
+      var file = new File([b], 'concret.png', { type: 'image/png' }), url = c.toDataURL('image/png');
+      if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: t, text: t + ' · ' + adresse }).catch(function (e) { if (!e || e.name !== 'AbortError') montrer(url, file, t, btn); });
+      montrer(url, file, t, btn);
+    });
+  }
+  window.ConcretPartage = { partager: partager, image: image };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
