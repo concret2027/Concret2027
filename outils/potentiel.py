@@ -29,13 +29,27 @@ SERIES = {
         'question': "Si la prochaine élection présidentielle en France avait lieu dimanche prochain, pourriez-vous voter pour chacune des personnalités suivantes ?",
         'mesure': "% de Oui, parmi les inscrits sur les listes électorales",
     },
+    'potentiel_rtl': {
+        'groupe': 'potentiel', 'institut': 'Toluna Harris Interactive', 'commanditaire': 'RTL',
+        'titre': re.compile(r'harris', re.I), 'marque': 'Le potentiel électoral des principales personnalités politiques',
+        'question': "Si la prochaine élection présidentielle en France avait lieu dimanche prochain, pourriez-vous voter pour chacune des personnalités suivantes ? (échelle de 0 à 10)",
+        'mesure': "% de notes de 7 à 10, parmi les inscrits sur les listes électorales",
+    },
     'image': {
         'institut': 'Elabe', 'commanditaire': 'Les Echos',
         'titre': re.compile(r'observatoire', re.I), 'marque': 'image positive ou une image',
         'question': "Pour chacune des personnalités suivantes, indiquez si vous en avez une image positive ou une image négative ?",
         'mesure': "% d'image positive, parmi les Français de 18 ans et plus",
     },
+    'image_ifop': {
+        'groupe': 'image', 'institut': 'Ifop-Fiducial', 'commanditaire': 'Paris Match et Sud Radio',
+        'titre': re.compile(r'ifop', re.I), 'marque': 'Le tableau de bord des personnalités',
+        'question': "Pour chacune des personnalités suivantes, en avez-vous une excellente opinion, une bonne opinion, une mauvaise opinion, une très mauvaise opinion ou vous ne la connaissez pas suffisamment ?",
+        'mesure': "% d'excellente ou de bonne opinion, parmi les Français de 18 ans et plus",
+    },
 }
+SERIES['potentiel']['groupe'] = 'potentiel'
+SERIES['image']['groupe'] = 'image'
 
 # Les noms des notices, ramenés à ceux du Baromètre (nom de famille, comme dans datasets.sondages_t1).
 COURT = {'Marine Le Pen': 'Le Pen', 'Jordan Bardella': 'Bardella', 'Jean-Luc Mélenchon': 'Mélenchon', 'David Lisnard': 'Lisnard',
@@ -87,14 +101,28 @@ def texte_complet(n):
 
 
 def terrain(t):
-    """Dates du terrain : « du 27 au 28 mai 2025 », « du 30 juin au 1er juillet 2026 ». Renvoie (texte, date de fin ISO)."""
-    m = re.search(r"(?:du|entre le)\s+(\d{1,2})(?:er)?(?:\s+([a-zéû]+))?\s+(?:au|et)\s+(\d{1,2})(?:er)?\s+([a-zéû]+)\s+(20\d\d)", t, re.I)
-    if not m or m.group(4).lower() not in S.MOIS:
-        return None, None
-    j1, m1, j2, m2, a = m.groups()
-    fin = date(int(a), S.MOIS[m2.lower()], int(j2))
-    txt = '%s%s au %s %s %s' % (j1, (' ' + m1) if m1 else '', '1er' if j2 == '1' else j2, m2.lower(), a)
-    return txt, fin.isoformat()
+    """Dates du terrain : « du 27 au 28 mai 2025 », « du 30 juin au 1er juillet 2026 ». Renvoie (texte, date de fin ISO).
+    La mise en page en colonnes peut couper la phrase : chaque colonne d'une ligne est aussi lue avec le début de la
+    ligne suivante, à la même place."""
+    rx = r"(?:du|entre le)\s+(\d{1,2})(?:er)?(?:\s+([a-zéû]+))?\s+(?:au|et)\s+(\d{1,2})(?:er)?\s+([a-zéû]+)\s+(20\d\d)"
+    L = t.split('\n')
+    essais = []
+    for k, l in enumerate(L[:400]):
+        for m in re.finditer(r'\S+(?: \S+)*', l):
+            seg = m.group(0)
+            if not re.search(r'(?:du|entre le)\s+\d', seg):
+                continue
+            suite = L[k + 1] if k + 1 < len(L) else ''
+            nxt = re.match(r'\s*(\S+(?: \S+)*)', suite)
+            essais += [seg, seg + ' ' + (nxt.group(1) if nxt else '')]
+    for e in essais:
+        m = re.search(rx, e, re.I)
+        if m and m.group(4).lower() in S.MOIS:
+            j1, m1, j2, m2, a = m.groups()
+            fin = date(int(a), S.MOIS[m2.lower()], int(j2))
+            txt = '%s%s au %s %s %s' % (j1, (' ' + m1) if m1 else '', '1er' if j2 == '1' else j2, m2.lower(), a)
+            return txt, fin.isoformat()
+    return None, None
 
 
 def lire_potentiel(t):
@@ -134,6 +162,72 @@ def lire_image(t):
     return out if len(out) >= 10 else None
 
 
+def lire_potentiel_rtl(t):
+    """Tableau « Le potentiel électoral des principales personnalités politiques » : notes 0-3, 4-6, 7-8, 9-10 (en %),
+    puis la note moyenne. Le potentiel est la part des notes de 7 à 10 (7-8 + 9-10). Une ligne dont les quatre parts
+    ne font pas 100 (à 2 points près, arrondis) n'est pas lue : la personnalité n'a pas de chiffre pour cette vague."""
+    i = t.find('Le potentiel électoral des principales personnalités politiques')
+    j = t.find('Notes de 0 à 3', i)
+    if i < 0 or j < 0:
+        return None
+    out = {}
+    for l in t[i:j].split('\n'):
+        g = re.match(r"\s*([A-ZÉÈ][A-Za-zÀ-ÿ'’.\- ]*?[a-zà-ÿ])\s{2,}(.*)$", l)
+        if not g:
+            continue
+        nb = re.findall(r'(?<![\d,+-])(\d{1,3})(?![\d,])', g.group(2))
+        moy = re.search(r'\d,\d', g.group(2))
+        if not moy:
+            continue
+        nb = re.findall(r'(?<![\d,+-])(\d{1,3})(?![\d,])', g.group(2)[:moy.start()])
+        if len(nb) != 4 or abs(sum(map(int, nb)) - 100) > 2:
+            continue  # deux chiffres collés par la mise en page (« 3 2 » lu « 32 ») : cette ligne n'est pas lue
+        out[nom(g.group(1))] = int(nb[2]) + int(nb[3])
+    return out if len(out) >= 8 else None
+
+
+def lire_image_ifop(t):
+    """Excellente + bonne opinion, colonne « poids » (redressée). Deux mises en page :
+    - un classement « Personnalité  Brut  % Brut  Poids  % Poids » (la part « % Poids » est déjà le total) ;
+    - des fiches par personnalité, une ou deux par ligne, chaque réponse avec ses chiffres bruts puis redressés
+      (le libellé « Une EXCELLENTE opinion » est parfois coupé sur deux lignes, les chiffres entre les deux).
+    Une fiche dont les chiffres ne se rangent pas sous les noms rend toute la vague illisible."""
+    if 'excellente' not in t or 'bonne opinion' not in t:
+        return None
+    out = {}
+    for g in re.finditer(r"(?m)^\s*([A-ZÉÈ][A-Za-zÀ-ÿ'’.\- ]*?[a-zà-ÿ])\s+\d+\s+\d{1,3},\d %\s+\d+\s+(\d{1,3},\d) %\s*$", t):
+        out[nom(g.group(1))] = float(g.group(2).replace(',', '.'))
+    if len(out) >= 10:
+        return out
+    out, noms, acc, attente = {}, [], {}, None
+    for l in t.split('\n'):
+        segs = [re.sub(r'\s*\(Répondants.*?\)', '', x) for x in re.split(r'\s{3,}', l.strip())]
+        if 1 <= len(segs) <= 2 and all(re.match(r"^[A-ZÉÈ][a-zà-ÿ'’-]+(?:[ -](?:de |d’|Le )?[A-ZÉÈ][A-Za-zÀ-ÿ'’-]+)+$", x)
+                                       and not re.search(r'[A-ZÉÈ]{3,}', x) for x in segs):
+            noms = [nom(x) for x in segs]; acc = {n: [] for n in noms}; attente = None; continue
+        if not noms:
+            continue
+        v = [float(x.replace(',', '.')) for x in re.findall(r'\d{1,3},\d', l)]
+        if re.search(r'EXCELLENTE|BONNE opinion', l):
+            attente = None
+            if not v:
+                attente = True; continue
+        elif not (attente and v):
+            if re.search(r'MAUVAISE', l):
+                attente = None
+            continue
+        attente = None
+        if len(v) != 2 * len(noms):
+            return None
+        for k, n in enumerate(noms):
+            acc[n].append(v[2 * k + 1])
+        if all(len(acc[n]) == 2 for n in noms):
+            for n in noms:
+                out[n] = round(sum(acc[n]), 1)
+            noms = []
+    return out if len(out) >= 10 else None
+
+
 def main():
     ecrire = '--ecrire' in sys.argv
     ancien = {}
@@ -154,10 +248,11 @@ def main():
             if s['marque'] not in re.sub(r'\s+', ' ', t):
                 continue
             terr, fin = terrain(t)
-            vals = (lire_potentiel if k == 'potentiel' else lire_image)(t)
+            vals = {'potentiel': lire_potentiel, 'potentiel_rtl': lire_potentiel_rtl, 'image': lire_image, 'image_ifop': lire_image_ifop}[k](t)
             num = re.match(r'(\d+)', n['titre']).group(1)
             if not vals or not fin:
-                ecartees.append('%s : notice %s sans le tableau attendu (%s)' % (k, num, n['titre'])); continue
+                ecartees.append({'serie': k, 'notice': num, 'url': url,
+                                 'raison': 'dates du terrain illisibles dans la notice' if vals else 'tableau illisible dans la notice'}); continue
             res[k].append({'date': fin, 'terrain': terr, 'notice': num, 'url': url,
                            'valeurs': {COURT.get(x, x): v for x, v in sorted(vals.items(), key=lambda x: -x[1])}})
     # Une vague par date (une notice déposée deux fois ne compte qu'une fois), la plus ancienne d'abord.
@@ -174,14 +269,16 @@ def main():
     for k, vs in res.items():
         print('%s : %d vagues (%s)' % (k, len(vs), SERIES[k]['institut']))
         for v in vs:
-            top = ', '.join('%s %d' % x for x in list(v['valeurs'].items())[:5])
-            print('  %s  notice %s  %d personnalités  %s' % (v['date'], v['notice'], len(v['valeurs']), top))
+            top = ', '.join('%s %s' % x for x in list(v['valeurs'].items())[:5])
+            print('  %s  notice %s  %d personnalités  %s' % (v['date'], v['notice'], len(v['valeurs']), top.replace('.0 ', ' ')))
+    vu = set()
+    ecartees = [e for e in ecartees if not (e['notice'] in vu or vu.add(e['notice']))]
     for e in ecartees:
-        print('  écartée :', e)
+        print('  écartée : %(serie)s, notice %(notice)s, %(raison)s' % e)
     if ecrire:
         out = {'source': 'Notices de la Commission des sondages, lues par outils/potentiel.py',
                'mis_a_jour': date.today().isoformat(),
-               'series': {k: {x: SERIES[k][x] for x in ('institut', 'commanditaire', 'question', 'mesure')} | {'vagues': res[k]}
+               'series': {k: {x: SERIES[k][x] for x in ('groupe', 'institut', 'commanditaire', 'question', 'mesure')} | {'vagues': res[k]}
                           for k in SERIES},
                'ecartees': ecartees}
         if ancien.get('passes'):
