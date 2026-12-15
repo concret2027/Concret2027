@@ -8,7 +8,7 @@
   var J = 864e5, B = ['FI', 'AG', 'C', 'D', 'ED', 'XD', 'NE'], $ = function (id) { return document.getElementById(id); };
   var COL = { x: '#e07b1f', lp: '#1d2a5c', ab: '#b9bcc4' };
   // Chargement : deux nouveaux essais si le réseau coupe (téléphone en 4G/5G), puis un bouton « Réessayer ».
-  var lire = function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(u + ' : ' + r.status); return r.json(); }); };
+  var lire = function (u) { var ac = window.AbortController ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, 15000) : 0; return fetch(u, { cache: 'no-cache', signal: ac ? ac.signal : undefined }).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error(u + ' : ' + r.status); return r.json(); }, function (e) { clearTimeout(t); throw e; }); }; // 15 s au plus : un onglet mis en veille peut laisser la lecture en suspens
   function charger(essai) {
     Promise.all([lire('../data.json'), lire('../donnees/projection_t2.json')])
       .then(function (a) {

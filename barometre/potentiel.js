@@ -9,7 +9,7 @@
   var J = 864e5, nf = function (v) { return (Math.round(v * 10) / 10).toLocaleString('fr-FR'); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var dfr = function (d) { return new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
-  var lire = function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(u + ' : ' + r.status); return r.json(); }); };
+  var lire = function (u) { var ac = window.AbortController ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, 15000) : 0; return fetch(u, { cache: 'no-cache', signal: ac ? ac.signal : undefined }).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error(u + ' : ' + r.status); return r.json(); }, function (e) { clearTimeout(t); throw e; }); }; // 15 s au plus : un onglet mis en veille peut laisser la lecture en suspens
   function charger(essai) {
     Promise.all([lire('../data.json'), lire('../donnees/potentiel.json')]).then(function (a) {
       try { box.textContent = ''; init(a[0].datasets, a[1]); } catch (e) { if (window.console) console.error('Potentiel :', e); box.textContent = 'Le graphique n\'a pas pu être affiché.'; }

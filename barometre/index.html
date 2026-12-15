@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="797fe5c3044f">
+<meta name="concret-version" content="a17be17078b4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -873,6 +873,25 @@ dash.calc('duels_recents', {
 (function () {
   var BX = window.BX, CANDS = [];
 
+  // Les campagnes passées : lues une fois, avec un délai (un onglet mis en veille par le téléphone peut laisser la lecture
+  // en suspens) et deux nouveaux essais ; sinon, un message et « Réessayer ». Relu au retour sur la page s'il manque encore.
+  function chargerCmp(rows, essai) {
+    CMP.charge = 1; CMP.rows = rows;
+    var box = document.getElementById('chart-cmp'), fini = false;
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
+    fetch('../donnees/sondages_passes.json' + (essai ? '?e=' + Date.now() : ''), ctl ? { signal: ctl.signal } : {}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { clearTimeout(t); fini = true; CMP.passe = j; var f = box.querySelector('.bx-fail'); if (f) f.remove(); drawCmp(CMP.rows); drawRythme(CMP.rows); })
+      .catch(function (e) {
+        clearTimeout(t); if (fini) { if (window.console) console.error('Comparaison :', e); return; }
+        if (essai < 2) { setTimeout(function () { chargerCmp(CMP.rows, essai + 1); }, 1500 * (essai + 1)); return; }
+        CMP.charge = 0; failLine(box);
+        var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'bx-cmp-voir'; bt.textContent = 'Réessayer';
+        bt.addEventListener('click', function () { bt.disabled = true; bt.textContent = 'Chargement…'; chargerCmp(CMP.rows, 2); });
+        box.querySelector('.bx-fail').appendChild(document.createTextNode(' ')); box.querySelector('.bx-fail').appendChild(bt);
+      });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !CMP.passe && !CMP.charge && CMP.rows) chargerCmp(CMP.rows, 0); });
   function failLine(el) { el.textContent = ''; var d = document.createElement('div'); d.className = 'bx-fail'; d.textContent = 'Échec du chargement'; el.appendChild(d); }
   function ensureTip(box) { var t = box.querySelector('.bx-tip'); if (!t) { t = document.createElement('div'); t.className = 'bx-tip'; t.hidden = true; box.appendChild(t); } return t; }
   function placeTip(t, box, x, y) {
@@ -1697,7 +1716,7 @@ dash.calc('duels_recents', {
     chart('chart-t1', t1.status === 'ok' && tr.status === 'ok' && moy.status === 'ok' && ev.status !== 'loading', t1.status === 'error' || tr.status === 'error', function () { drawT1(t1.data, tr.data, events); });
     if (t1.status === 'ok') {
       if (CMP.passe) { drawCmp(t1.data); drawRythme(t1.data); }
-      else if (!CMP.charge) { CMP.charge = 1; fetch('../donnees/sondages_passes.json').then(function (r) { return r.json(); }).then(function (j) { CMP.passe = j; drawCmp(t1.data); drawRythme(t1.data); }).catch(function () { failLine(document.getElementById('chart-cmp')); }); }
+      else if (!CMP.charge) chargerCmp(t1.data, 0);
     }
     var el = document.getElementById('events-list'); el.textContent = '';
     events.forEach(function (e) {
@@ -2370,7 +2389,7 @@ window.addEventListener('baro:data', function () {
   });
 })();
 </script>
-<script src="projection.js?v=33"></script>
-<script src="potentiel.js?v=2"></script>
+<script src="projection.js?v=34"></script>
+<script src="potentiel.js?v=3"></script>
 </body>
 </html>
