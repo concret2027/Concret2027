@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="a17be17078b4">
+<meta name="concret-version" content="fc57b37630ef">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -386,8 +386,24 @@ details.bx-fold[open] .bx-fold-hint { display: none; }
     params: function () { return {}; }, setParams: function () {}, resetParams: function () {}, setLink: function () {}, refresh: function () { run(); }
   };
   function run() { if (!P) return; fns.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }
-  var loaded = new Promise(function (r) { if (document.readyState === 'complete') r(); else window.addEventListener('load', r); });
-  var data = fetch('../data.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  // Les courbes attendent la mise en page, pas le chargement complet : sur téléphone, une police, le compteur ou une
+  // bibliothèque lente peut retarder l'événement « load » très longtemps. Au plus 2,5 s après la lecture de la page ;
+  // les courbes sont redessinées au « load » s'il arrive ensuite (les tailles peuvent avoir changé).
+  var loaded = new Promise(function (r) {
+    if (document.readyState === 'complete') return r();
+    window.addEventListener('load', r);
+    var apres = function () { setTimeout(r, 2500); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apres); else apres();
+  });
+  window.addEventListener('load', function () { if (P) run(); });
+  // data.json : 20 s au plus par essai (un onglet mis en veille peut laisser la lecture en suspens), trois essais.
+  var lireData = function (essai) {
+    var ac = window.AbortController ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, 20000) : 0;
+    return fetch('../data.json' + (essai ? '?e=' + Date.now() : ''), { cache: 'no-cache', signal: ac ? ac.signal : undefined })
+      .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(function (e) { clearTimeout(t); if (essai >= 2) throw e; return new Promise(function (ok) { setTimeout(ok, 1500 * (essai + 1)); }).then(function () { return lireData(essai + 1); }); });
+  };
+  var data = lireData(0);
   Promise.all([data, loaded]).then(function (res) {
     P = res[0]; ds = P.datasets; cache = {};
     window.BARO_UPDATED = P.updated; window.BARO_UPDATED_ISO = P.updated_iso;
