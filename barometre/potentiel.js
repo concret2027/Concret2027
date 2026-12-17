@@ -1,7 +1,8 @@
 // « Intentions de vote, potentiel, image » : pour un candidat à la fois, trois mesures sur une même échelle de temps.
 // Intentions : moyenne des sondages du Baromètre (data.json, sondages_t1), même règle que les courbes du premier tour.
-// Potentiel (Toluna Harris Interactive) et image positive (Elabe) : donnees/potentiel.json, lu dans les notices de la
-// Commission des sondages par outils/potentiel.py. Aucun chiffre écrit ici.
+// Potentiel (Toluna Harris Interactive), popularité (Elabe, Ifop) et soutien ou sympathie (Odoxa, à part) :
+// donnees/potentiel.json, lu dans les notices de la Commission des sondages et les rapports des instituts par
+// outils/potentiel.py. Aucun chiffre écrit ici.
 (function () {
   'use strict';
   var box = document.getElementById('pot-chart'); if (!box || !window.d3) return;
@@ -26,7 +27,7 @@
   function init(D, P) {
     var BX = window.BX || {}, col = function (s) { return BX.col ? BX.col(s) : '#3a5bd9'; }, full = function (s) { return BX.full ? BX.full(s) : s; };
     // Les séries de chaque mesure (groupe « potentiel » ou « image »), un institut ou une enquête chacune.
-    var SRC = { potentiel: [], image: [] };
+    var SRC = { potentiel: [], image: [], adhesion: [] };
     Object.keys(P.series).forEach(function (k) { var s = P.series[k]; if (SRC[s.groupe]) SRC[s.groupe].push(s); });
     // Intentions : pour chaque candidat, un point par semaine (en remontant depuis le dernier sondage), moyenne de ses scores
     // dans les sondages des 30 jours précédents, limitée aux 15 plus récents (BX.fen), comme sur les courbes du premier tour.
@@ -80,11 +81,12 @@
     $('pot-sources').insertAdjacentHTML('beforeend',
       '<p><b>Intentions de vote</b> : sondages du premier tour du Baromètre, en % des suffrages exprimés ; chaque semaine, moyenne des scores du candidat dans les sondages des 30 jours précédents (15 au plus), comme sur la courbe du premier tour.</p>' +
       '<p><b>Potentiel électoral</b> et <b>popularité</b> : chaque semaine, moyenne du dernier chiffre de chaque enquête ci-dessous (s\'il a moins de 60 jours). La popularité commence quand Ifop et Elabe ont tous deux un chiffre : Ifop est 10 à 15 points au-dessus d\'Elabe, et l\'arrivée de l\'un ferait monter la courbe sans que l\'opinion ait bougé. Le potentiel commence avec la série de L\'Opinion (avril 2025), la série RTL s\'y ajoute en mai 2026. Les questions ne sont pas les mêmes d\'une enquête à l\'autre : les niveaux diffèrent, et la moyenne les garde ensemble.</p>' +
-      ['potentiel', 'image'].map(function (g) { return SRC[g].map(function (S) {
-        return '<p><b>' + (g === 'potentiel' ? 'Potentiel' : 'Popularité') + ', ' + esc(S.institut) + ' pour ' + esc(S.commanditaire) + '</b> : « ' + esc(S.question) + ' » ; ' + esc(S.mesure) + '. Vagues : ' + S.vagues.map(function (v) { return esc(v.terrain) + ' (' + lien(v) + ')'; }).join(', ') + '.</p>';
+      '<p><b>Soutien ou sympathie</b> : Odoxa seul, en courbe à part, jamais mêlé à la popularité (sa question propose quatre réponses : soutien, sympathie, indifférence, rejet, et ses chiffres sont plus bas). Chaque semaine, le dernier chiffre s\'il a moins de 60 jours (Odoxa ne publie pas en juillet et en août). La notice de la Commission ne donne que les questions : les chiffres sont lus dans le rapport publié par Odoxa.</p>' +
+      ['potentiel', 'image', 'adhesion'].map(function (g) { return SRC[g].map(function (S) {
+        return '<p><b>' + ({ potentiel: 'Potentiel', image: 'Popularité', adhesion: 'Soutien ou sympathie' })[g] + ', ' + esc(S.institut) + ' pour ' + esc(S.commanditaire) + '</b> : « ' + esc(S.question) + ' » ; ' + esc(S.mesure) + '. Vagues : ' + S.vagues.map(function (v) { return esc(v.terrain) + ' (' + lien(v) + ')'; }).join(', ') + '.</p>';
       }).join(''); }).join('') +
       (P.ecartees && P.ecartees.length ? '<p>Non retenues : ' + P.ecartees.map(function (e) { return '<a href="' + esc(e.url) + '" rel="noopener">notice ' + esc(e.notice) + '</a> (' + esc(P.series[e.serie].institut) + '), ' + esc(e.raison); }).join(' ; ') + '.</p>' : '') +
-      '<p>Lu dans les notices de la Commission des sondages, mis à jour le ' + dfr(P.mis_a_jour.slice(0, 10)) + '.</p>');
+      '<p>Lu dans les notices de la Commission des sondages et les rapports des instituts, mis à jour le ' + dfr(P.mis_a_jour.slice(0, 10)) + '.</p>');
     var S;
     function maj() {
       bc.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === cur ? 'true' : 'false'); });
@@ -92,15 +94,18 @@
       S = [
         { k: 'pot', nom: 'Potentiel', court: 'Potentiel', long: 'Pourraient voter pour ' + (cur === 'Le Pen' ? 'elle' : 'lui'), col: c, dash: '6 4', w: 2.5, pts: moyenne(SRC.potentiel, cur) },
         { k: 'img', nom: 'Popularité', court: 'Popularité', long: 'En ont une bonne image', col: BX.c ? BX.c('#64748b') : '#64748b', dash: '2 4', w: 2.5, pts: moyenne(SRC.image, cur, true) },
-        { k: 'int', nom: 'Intentions de vote', court: 'Intentions', long: 'Intentions de vote', col: c, dash: null, w: 3, pts: intentions(cur) }
+        { k: 'int', nom: 'Intentions de vote', court: 'Intentions', long: 'Intentions de vote', col: c, dash: null, w: 3, pts: intentions(cur) },
+        // Odoxa seul, jamais mélangé à la popularité : la question (soutien, sympathie, indifférence, rejet) n'est pas la même.
+        { k: 'adh', nom: 'Soutien ou sympathie (Odoxa)', court: 'Odoxa', etiq: 'Soutien, sympathie', long: 'Le soutiennent ou ont de la sympathie', col: BX.c ? BX.c('#946503') : '#946503', dash: '9 3 2 3', w: 2.5, pts: moyenne(SRC.adhesion, cur) }
       ];
       var der = function (s) { return s.pts.length ? s.pts[s.pts.length - 1] : null; };
-      var p = der(S[0]), i = der(S[1]), t = der(S[2]);
+      var p = der(S[0]), i = der(S[1]), t = der(S[2]), a = der(S[3]);
       var lui = cur === 'Le Pen' ? 'elle' : 'lui';
       $('pot-resume').innerHTML = '<b>' + esc(full(cur)) + '</b> : ' +
         (t ? '<b>' + nf(t.v) + ' %</b> d\'intentions de vote' : 'pas d\'intentions de vote') + ' · ' +
         (p ? '<b>' + nf(p.v) + ' %</b> pourraient voter pour ' + lui : 'potentiel non mesuré') + ' · ' +
-        (i ? '<b>' + nf(i.v) + ' %</b> en ont une bonne opinion' : 'popularité non mesurée') + '. <span class="pot-de">Moyennes au ' + dfr(last) + '.</span>';
+        (i ? '<b>' + nf(i.v) + ' %</b> en ont une bonne opinion' : 'popularité non mesurée') +
+        (a ? ' · <b>' + nf(a.v) + ' %</b> ' + (cur === 'Le Pen' ? 'la' : 'le') + ' soutiennent ou ont de la sympathie (Odoxa)' : '') + '. <span class="pot-de">Moyennes au ' + dfr(last) + '.</span>';
       dessine();
     }
     function dessine() {
@@ -113,7 +118,7 @@
       var ymax = Math.max(10, Math.ceil((d3.max(all, function (q) { return q.v; }) || 10) / 10) * 10);
       var x = d3.scaleUtc().domain([d0, d1]).range([mL, W - mR]), y = d3.scaleLinear().domain([0, ymax]).range([H - mB, mT]);
       var svg = d3.select(box).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('role', 'img')
-        .attr('aria-label', 'Intentions de vote, potentiel électoral et popularité de ' + full(cur));
+        .attr('aria-label', 'Intentions de vote, potentiel électoral, popularité, soutien ou sympathie de ' + full(cur));
       var g = svg.append('g').attr('font-size', 12).attr('fill', 'var(--color-fg-muted)');
       y.ticks(5).forEach(function (t) {
         g.append('line').attr('x1', mL).attr('x2', W - mR).attr('y1', y(t)).attr('y2', y(t)).attr('stroke', 'var(--color-border-line)').attr('stroke-width', t === 0 ? 1 : .5);
@@ -134,14 +139,14 @@
       labels.forEach(function (l) {
         var t = svg.append('text').attr('x', W - mR + 8).attr('y', l.y).attr('font-size', 12.5).attr('fill', l.s.col);
         t.append('tspan').attr('font-weight', 700).text(nf(l.v) + ' %');
-        t.append('tspan').attr('x', W - mR + 8).attr('dy', 14).attr('fill', 'var(--color-fg-muted)').text(W < 520 ? l.s.court : l.s.nom);
+        t.append('tspan').attr('x', W - mR + 8).attr('dy', 14).attr('fill', 'var(--color-fg-muted)').text(W < 520 ? l.s.court : l.s.etiq || l.s.nom);
       });
       $('pot-leg').innerHTML = S.map(function (s) {
         return '<span><svg width="28" height="10" aria-hidden="true"><line x1="0" x2="28" y1="5" y2="5" stroke="' + s.col + '" stroke-width="' + s.w + '"' + (s.dash ? ' stroke-dasharray="' + s.dash + '"' : '') + '/></svg> ' + esc(s.nom) + (s.pts.length ? '' : ' (non mesuré)') + '</span>';
       }).join('');
       if (window.ConcretMenu && ConcretMenu.tableau) try {
         var T = {}; V.forEach(function (o) { o.pts.forEach(function (q) { var k = q.d.toISOString().slice(0, 10); (T[k] = T[k] || []).push({ n: o.s.nom, s: nf(q.v) + ' %' }); }); });
-        ConcretMenu.tableau(box, Object.keys(T).sort().map(function (k) { return { t: dfr(k), rows: T[k] }; }), 'intentions, potentiel et popularité de ' + full(cur));
+        ConcretMenu.tableau(box, Object.keys(T).sort().map(function (k) { return { t: dfr(k), rows: T[k] }; }), 'intentions, potentiel, popularité, soutien ou sympathie de ' + full(cur));
       } catch (e) {}
     }
 
@@ -150,7 +155,7 @@
     function carte() {
       var W = 1080, H = 1350, pad = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
       var x = c.getContext('2d'), SANS = '"Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif', SERIF = '"Newsreader", Georgia, serif';
-      var FG = '#1a1a1a', MU = '#5f6368', LINE = '#dedbd2', BLEU = '#2f5bd3', cc = BX.col ? BX.col(cur, true) : col(cur), GR = '#64748b';
+      var FG = '#1a1a1a', MU = '#5f6368', LINE = '#dedbd2', BLEU = '#2f5bd3', cc = BX.col ? BX.col(cur, true) : col(cur), GR = '#64748b', OX = '#946503';
       var lui = cur === 'Le Pen' ? 'elle' : 'lui';
       x.fillStyle = '#f6f5f1'; x.fillRect(0, 0, W, H);
       x.fillStyle = cc; x.fillRect(0, 0, W, 14);
@@ -158,20 +163,22 @@
       x.fillStyle = BLEU; x.font = '700 32px ' + SANS; x.fillText('Concret', pad, 92);
       x.fillStyle = MU; x.font = '500 28px ' + SANS; x.textAlign = 'right'; x.fillText('Présidentielle 2027', W - pad, 92); x.textAlign = 'left';
       x.fillStyle = FG; x.font = '500 76px ' + SERIF; x.fillText(full(cur), pad, 200);
-      x.fillStyle = MU; x.font = '400 30px ' + SANS; x.fillText('Intentions de vote, potentiel, popularité', pad, 248);
-      // Les trois chiffres.
+      x.fillStyle = MU; x.font = '400 30px ' + SANS; x.fillText('Intentions de vote, potentiel, popularité, adhésion', pad, 248);
+      // Les quatre chiffres.
       var der = function (s) { return s.pts.length ? s.pts[s.pts.length - 1].v : null; };
-      var st = [{ s: S[2], c: cc, l1: 'd\'intentions', l2: 'de vote' }, { s: S[0], c: cc, l1: 'pourraient', l2: 'voter pour ' + lui }, { s: S[1], c: GR, l1: 'en ont une', l2: 'bonne opinion' }];
-      var cw = (W - 2 * pad) / 3;
+      var st = [{ s: S[2], c: cc, l1: 'd\'intentions', l2: 'de vote' }, { s: S[0], c: cc, l1: 'pourraient', l2: 'voter pour ' + lui }, { s: S[1], c: GR, l1: 'en ont une', l2: 'bonne opinion' }, { s: S[3], c: OX, l1: 'soutien ou', l2: 'sympathie (Odoxa)' }];
+      var cw = (W - 2 * pad) / 4, fs = 84, txs = st.map(function (o) { var v = der(o.s); return v == null ? '–' : nf(v) + ' %'; });
+      // Une seule taille pour les quatre chiffres : la plus grande qui laisse chacun dans sa colonne.
+      do { x.font = '700 ' + fs + 'px ' + SANS; fs -= 2; } while (txs.some(function (t) { return x.measureText(t).width > cw - 22; }) && fs > 40);
       st.forEach(function (o, k) {
         var x0 = pad + k * cw, v = der(o.s);
         x.strokeStyle = o.c; x.lineWidth = o.s.k === 'int' ? 7 : 6; x.setLineDash(o.s.dash ? o.s.dash.split(' ').map(function (n) { return n * 2.4; }) : []); x.lineCap = 'butt';
-        x.beginPath(); x.moveTo(x0, 312); x.lineTo(x0 + 80, 312); x.stroke(); x.setLineDash([]);
-        x.fillStyle = o.c; var fs = 84, tx = v == null ? '–' : nf(v) + ' %'; do { x.font = '700 ' + fs + 'px ' + SANS; fs -= 2; } while (x.measureText(tx).width > cw - 28 && fs > 40); x.fillText(tx, x0 - 3, 416);
-        x.fillStyle = FG; x.font = '400 29px ' + SANS; x.fillText(o.l1, x0, 466); x.fillText(o.l2, x0, 502);
+        x.beginPath(); x.moveTo(x0, 312); x.lineTo(x0 + 96, 312); x.stroke(); x.setLineDash([]);
+        x.fillStyle = o.c; x.font = '700 ' + (fs + 2) + 'px ' + SANS; x.fillText(txs[k], x0 - 3, 416);
+        x.fillStyle = FG; var fl = 27; do { x.font = '400 ' + fl + 'px ' + SANS; fl -= 1; } while (Math.max(x.measureText(o.l1).width, x.measureText(o.l2).width) > cw - 14 && fl > 18); x.fillText(o.l1, x0, 466); x.fillText(o.l2, x0, 502);
       });
       // Les courbes.
-      var gT = 570, gB = 1030, gL = pad + 46, gR = W - pad;
+      var gT = 570, gB = 1000, gL = pad + 46, gR = W - pad;
       var d1 = new Date(last), d0 = PER === 'tout' ? d3.min(S, function (s) { return s.pts.length ? s.pts[0].d : d1; }) : d3.utcMonth.offset(d1, -(+PER));
       var V = S.map(function (s) { return { s: s, pts: s.pts.filter(function (q) { return q.d >= d0; }) }; });
       var all = [].concat.apply([], V.map(function (o) { return o.pts; }));
@@ -182,21 +189,21 @@
       x.textAlign = 'center';
       var px = -1e9; X.ticks(6).forEach(function (t) { if (X(t) - px < 150) return; px = X(t); x.fillText(t.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric', timeZone: 'UTC' }), X(t), gB + 40); });
       x.textAlign = 'left';
-      [V[1], V[0], V[2]].forEach(function (o) {
+      [V[3], V[1], V[0], V[2]].forEach(function (o) {
         if (!o.pts.length) return; var s = o.s;
-        x.strokeStyle = s.k === 'img' ? GR : cc; x.lineWidth = s.k === 'int' ? 7 : 6; x.lineJoin = 'round'; x.lineCap = s.k === 'img' ? 'round' : 'butt';
-        x.setLineDash(s.k === 'img' ? [1, 13] : s.dash ? [16, 11] : []);
+        x.strokeStyle = s.k === 'img' ? GR : s.k === 'adh' ? OX : cc; x.lineWidth = s.k === 'int' ? 7 : 6; x.lineJoin = 'round'; x.lineCap = s.k === 'img' ? 'round' : 'butt';
+        x.setLineDash(s.k === 'img' ? [1, 13] : s.k === 'adh' ? [20, 7, 4, 7] : s.dash ? [16, 11] : []);
         x.beginPath(); o.pts.forEach(function (q, n) { if (n) x.lineTo(X(q.d), Y(q.v)); else x.moveTo(X(q.d), Y(q.v)); }); x.stroke(); x.setLineDash([]);
         var q = o.pts[o.pts.length - 1]; x.fillStyle = x.strokeStyle; x.beginPath(); x.arc(X(q.d), Y(q.v), 9, 0, 7); x.fill();
       });
       // Date, règle et sources.
       var wrap = function (t, maxW) { var w = t.split(' '), L = [], l = ''; w.forEach(function (m) { var e = l ? l + ' ' + m : m; if (x.measureText(e).width > maxW && l) { L.push(l); l = m; } else l = e; }); if (l) L.push(l); return L; };
       var srcs = function (g) { var par = {}, ordre = []; SRC[g].forEach(function (S0) { var n = S0.institut.replace('Toluna ', '').replace('-Fiducial', ''); if (!par[n]) { par[n] = []; ordre.push(n); } par[n].push(S0.commanditaire.replace('CommStrat et ', '')); }); return ordre.map(function (n) { return n + ' pour ' + par[n].join(' et '); }).join(', '); };
-      var y0 = 1112;
+      var y0 = 1082;
       x.fillStyle = FG; x.font = '500 25px ' + SANS;
-      wrap('Moyennes au ' + dfr(last) + '. Trois questions différentes, qui ne s\'additionnent pas.', W - 2 * pad).forEach(function (l) { x.fillText(l, pad, y0); y0 += 34; });
+      wrap('Moyennes au ' + dfr(last) + '. Quatre questions différentes, qui ne s\'additionnent pas.', W - 2 * pad).forEach(function (l) { x.fillText(l, pad, y0); y0 += 34; });
       x.fillStyle = MU; x.font = '400 22px ' + SANS; y0 += 4;
-      wrap('Intentions de vote : sondages de premier tour, moyenne sur 30 jours. Potentiel : ' + srcs('potentiel') + '. Popularité : ' + srcs('image') + '.', W - 2 * pad).slice(0, 3).forEach(function (l) { x.fillText(l, pad, y0); y0 += 30; });
+      wrap('Intentions de vote : sondages de premier tour, moyenne sur 30 jours. Potentiel : ' + srcs('potentiel') + '. Popularité : ' + srcs('image') + '. Soutien ou sympathie : ' + srcs('adhesion') + '.', W - 2 * pad).slice(0, 4).forEach(function (l) { x.fillText(l, pad, y0); y0 += 30; });
       x.fillStyle = BLEU; x.font = '700 32px ' + SANS; x.fillText('concret2027.fr/barometre', pad, H - 40);
       return c;
     }

@@ -47,6 +47,12 @@ SERIES = {
         'question': "Pour chacune des personnalités suivantes, en avez-vous une excellente opinion, une bonne opinion, une mauvaise opinion, une très mauvaise opinion ou vous ne la connaissez pas suffisamment ?",
         'mesure': "% d'excellente ou de bonne opinion, parmi les Français de 18 ans et plus",
     },
+    'adhesion': {
+        'groupe': 'adhesion', 'institut': 'Odoxa', 'commanditaire': 'Mascaret, Public Sénat et la presse régionale',
+        'titre': None, 'marque': None,
+        'question': "Pour chacune des personnalités politiques suivantes, dites-nous si vous la soutenez, si vous éprouvez de la sympathie pour elle, si vous ressentez de l’indifférence à son égard ou si vous la rejetez.",
+        'mesure': "% de « vous la soutenez » ou « vous éprouvez de la sympathie pour elle » (cote d'adhésion), parmi les Français de 18 ans et plus",
+    },
 }
 SERIES['potentiel']['groupe'] = 'potentiel'
 SERIES['image']['groupe'] = 'image'
@@ -403,6 +409,107 @@ def rapports_elabe():
     return out
 
 
+ODOXA = 'https://www.odoxa.fr/sondages/barometre-politique/'
+
+
+def terrain_odoxa(t):
+    """« interrogés par internet les 9 et 10 décembre 2026 » (ou « du 9 au 10 … ») : (texte, date de fin ISO)."""
+    m = re.search(r"interrog\w*\s+par\s+internet\s+(?:les?|du)\s+(\d{1,2})(?:er)?(?:\s+([a-zéû]+))?\s+(?:et|au)\s+(\d{1,2})(?:er)?\s+([a-zéû]+)\s+(20\d\d)", re.sub(r'\s+', ' ', t), re.I)
+    if not m or m.group(4).lower() not in S.MOIS:
+        return terrain(t)
+    j1, m1, j2, m2, a = m.groups()
+    fin = date(int(a), S.MOIS[m2.lower()], int(j2))
+    return '%s%s au %s %s %s' % (j1, (' ' + m1) if m1 else '', '1er' if j2 == '1' else j2, m2.lower(), a), fin.isoformat()
+
+
+def lire_odoxa(t):
+    """« Palmarès de l'adhésion » (ensemble des Français) : nom, « vous la soutenez », « sympathie », total (en %), sur une ou
+    deux colonnes. Le total doit redonner la somme des deux parts (à 1 point près, arrondis), sinon il n'est pas lu. Un nom
+    seul sur sa ligne (mise en page) est rattaché aux chiffres de la ligne suivante, à la même place.
+    « Palmarès du rejet » : nom, part. Renvoie (adhésion, rejet)."""
+    nomrx = r"([A-ZÉÈ][A-Za-zÀ-ÿ'’.\-]*(?: (?:de |d’|Le |La )?[A-ZÉÈ][A-Za-zÀ-ÿ'’.\-]*)+)"
+    pc = r"(\d{1,2})\s?%"
+
+    def sections(debut, fin, exclure=None):
+        """Toutes les pages du tableau (« (1/2) », « (2/2) »), sauf celles marquées « exclure »."""
+        out, i = [], 0
+        while True:
+            i = t.find(debut, i)
+            if i < 0:
+                return out
+            if not exclure or exclure not in t[i:i + 200]:
+                j = t.find(fin, i)
+                out.append(t[i:j if j > 0 else i + 8000].split('\n'))
+            i += 10
+
+    adh, rej = {}, {}
+    for L in sections('Palmarès de l’adhésion', 'Vous la soutenez', 'selon la proximit'):
+        for k, l in enumerate(L):
+            l = l.replace('*', ' ')
+            for g in re.finditer(r"(?:" + nomrx + r"\s+)?" + pc + r"\s*" + pc + r"\s+" + pc, l):
+                a1, a2, tot = int(g.group(2)), int(g.group(3)), int(g.group(4))
+                if abs(a1 + a2 - tot) > 1:
+                    continue
+                n = g.group(1)
+                if not n and k:
+                    seul = [m for m in re.finditer(nomrx, L[k - 1]) if abs(m.start() - g.start()) < 60 and not re.search(r'\d', L[k - 1][m.end():m.end() + 30])]
+                    n = seul[-1].group(1) if seul else None
+                if n:
+                    adh.setdefault(nom(n), tot)
+            # Nom et total sur une ligne, les deux parts sur la suivante (« Marine Le Pen   36%  +1 » puis « -   21%   15% »).
+            p = re.match(r"\s*(?:-|\d+(?:er|ème)?)?\s*" + pc + r"\s+" + pc + r"\s*$", l)
+            if p and k:
+                q = re.search(nomrx + r"\s+" + pc + r"\s+(?:[+-]\d+|=|Non testée?)(?:\s|$)", L[k - 1].replace('*', ' '))
+                if q and abs(int(p.group(1)) + int(p.group(2)) - int(q.group(2))) <= 1:
+                    adh.setdefault(nom(q.group(1)), int(q.group(2)))
+    for L in sections('Palmarès du rejet', 'Vous la rejetez', 'selon la proximit'):
+        for l in L:
+            for g in re.finditer(nomrx + r"\s+" + pc + r"(?!\s+\d{1,2}\s?%)", l.replace('*', ' ')):
+                rej.setdefault(nom(g.group(1)), int(g.group(2)))
+    return (adh if len(adh) >= 10 else None), (rej if len(rej) >= 10 else None)
+
+
+def rapports_odoxa(debut='2025-04-01'):
+    """Baromètre politique d'Odoxa : la notice de la Commission ne donne que les questions ; les résultats sont lus dans
+    le rapport publié sur odoxa.fr (page de chaque vague, lien vers le PDF)."""
+    page = S.get_bin(ODOXA).decode('utf-8', 'replace')
+    ev = sorted([(m.start(), 'L', m.group(1)) for m in re.finditer(r'href="(https://www\.odoxa\.fr/sondage/[^"#]+)"', page)] +
+                [(m.start(), 'D', m.group(0)) for m in re.finditer(r'\d{2}/\d{2}/20\d\d', page)])
+    vagues, der = [], None
+    for _, k, v in ev:
+        if k == 'L':
+            der = v
+        elif der and (v, der) not in vagues:
+            vagues.append((v, der))
+    out = []
+    for d, lien in vagues:
+        pub = '%s-%s-%s' % (d[6:], d[3:5], d[:2])
+        if pub < debut:
+            continue
+        try:
+            h = S.get_bin(lien).decode('utf-8', 'replace')
+        except Exception:
+            continue
+        pdfs = [u for u in re.findall(r'https://www\.odoxa\.fr/wp-content/uploads/[^"\'\s<>&]+\.pdf', h) if 'barom' in u.lower()]
+        for url in dict.fromkeys(pdfs):
+            try:
+                t = _pdf_texte(url, 'odoxa-')
+            except Exception:
+                t = ''
+            if not t:
+                continue
+            terr, fin = terrain_odoxa(t)
+            adh, rej = lire_odoxa(t)
+            if adh and fin:
+                v = {'date': fin, 'terrain': terr, 'notice': None, 'rapport': MOIS_FR[int(pub[5:7]) - 1].replace('fevrier', 'février').replace('aout', 'août').replace('decembre', 'décembre') + ' ' + pub[:4],
+                     'url': url, 'page': lien, 'valeurs': {COURT.get(x, x): n for x, n in sorted(adh.items(), key=lambda x: -x[1])}}
+                if rej:
+                    v['rejet'] = {COURT.get(x, x): n for x, n in sorted(rej.items(), key=lambda x: -x[1])}
+                out.append(v)
+                break
+    return out
+
+
 def main():
     ecrire = '--ecrire' in sys.argv
     ancien = {}
@@ -417,7 +524,7 @@ def main():
     ecartees = []
     for n in L:
         for k, s in SERIES.items():
-            if not s['titre'].search(n['titre']):
+            if not s['titre'] or not s['titre'].search(n['titre']):
                 continue
             t, url = texte_complet(n)
             if s['marque'] not in re.sub(r'\s+', ' ', t):
@@ -448,6 +555,11 @@ def main():
         res['image'] += [v for v in rapports_elabe() if all(abs((date.fromisoformat(v['date']) - x).days) > 15 for x in dn)]
     except Exception as e:
         print("Rapports d'Elabe illisibles :", e)
+    # Odoxa : résultats lus dans les rapports publiés par l'institut (la notice ne les donne pas).
+    try:
+        res['adhesion'] += rapports_odoxa()
+    except Exception as e:
+        print("Rapports d'Odoxa illisibles :", e)
     # Une vague par date (une notice déposée deux fois ne compte qu'une fois), la plus ancienne d'abord.
     for k in res:
         par = {}
