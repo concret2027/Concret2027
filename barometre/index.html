@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="2eb3d60db836">
+<meta name="concret-version" content="f096ccc8e2ec">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -423,7 +423,7 @@ details.bx-fold[open] .bx-fold-hint { display: none; }
 <div class="bx">
   <nav class="site" aria-label="Pages de Concret"><a class="logo" href="/">Concret</a><a href="/barometre/" aria-current="page">Baromètre<span class="lg"> 2027</span></a><a href="/politique/">La vie politique</a><a href="/quiz/">Quiz<span class="lg"> du jour</span></a><a href="/votez/">Votez<span class="lg"> les lois</span></a><a href="/vie/">Vie des Français</a><a href="/finances/">Finances<span class="lg"> publiques</span></a><a href="/sante/">Santé</a><a href="/education/">Éducation</a><a href="/securite/">Sécurité<span class="lg"> et justice</span></a><a href="/defense/">Défense</a><a href="/demographie/">Démographie</a></nav>
   <header class="bx-head">
-    <div class="bx-brand"><h1 class="bx-title">Baromètre 2027</h1><div class="bx-count"><b id="countdown">—</b><span>avant le premier tour, le 18 avril</span></div></div><a class="bx-prog" href="/programmes/">Ce que proposent les candidats : les programmes, thème par thème →</a>
+    <div class="bx-brand"><h1 class="bx-title">Baromètre 2027</h1><div class="bx-count"><b id="countdown">—</b><span>avant le premier tour, le 11 avril</span></div></div><a class="bx-prog" href="/programmes/">Ce que proposent les candidats : les programmes, thème par thème →</a>
     <div class="bx-updated" id="bx-updated">Chargement des données…</div>
     <p class="bx-visit" id="visit" hidden></p>
     <div class="bx-stale" id="bx-stale" hidden>Données en cours d’actualisation : la dernière mise à jour date de plus d’un jour.</div>
@@ -1349,7 +1349,7 @@ dash.calc('duels_recents', {
   }
 
   // Comparaison avec 2017 et 2022 : chaque campagne alignée sur le nombre de jours avant son premier tour.
-  var CMP = { passe: null, cand: 'Le Pen', T1: '2027-04-18' };
+  var CMP = { passe: null, cand: 'Le Pen', T1: '2027-04-11' };
   var CMP_COL = { 2027: 'var(--fr)', 2022: 'var(--cmp-2022)', 2017: 'var(--cmp-2017)', 2012: 'var(--cmp-2012)' };
   var CMP_LAB = { 2027: '2026-2027', 2022: '2021-2022', 2017: '2016-2017', 2012: '2011-2012' };
   function cmpTendance(pts) { // pts : [{j, v}] triés ; moyenne des sondages des 30 jours précédents (bornes comprises)
@@ -1425,7 +1425,7 @@ dash.calc('duels_recents', {
       var a = A[s.an], lab = CMP_LAB[s.an], d = j0 != null ? (s.an === 2027 ? fdc(j0, CMP.T1) + ' ' + (new Date(Date.parse(CMP.T1) + j0 * 864e5).getFullYear()) : cmpMois(j0, s.t1)) : '';
       if (a && a.n < 3) peuL.push({ n: a.n, s: s });
       var v = !s.pts.length ? '<span class="nc">pas testé</span>' : a ? '<b style="color:' + CMP_COL[s.an] + '">' + BX.pct(a.v) + '</b>' + (a.n < 3 ? '<sup>' + peuL.length + '</sup>' : '') : '<span class="nc">pas de sondage</span>';
-      var r = s.an === 2027 ? '<span class="nc">18 avril 2027</span>' : s.res != null ? '<b>' + nf2(s.res) + '</b>' : '<span class="nc">pas candidat</span>';
+      var r = s.an === 2027 ? '<span class="nc">11 avril 2027</span>' : s.res != null ? '<b>' + nf2(s.res) + '</b>' : '<span class="nc">pas candidat</span>';
       return '<tr><th scope="row"><i style="background:' + CMP_COL[s.an] + '"></i>' + esc(labN(s)) + '<small>' + d + '</small></th><td>' + v + '</td><td>' + r + '</td></tr>';
     };
     tb.innerHTML = '<table><thead><tr><th></th><th scope="col">' + (j0 != null ? 'À ' + cmpDist(j0) + ' du vote' : 'À la même date') + '</th><th scope="col">Résultat</th></tr></thead><tbody>' + S.map(row).join('') + '</tbody></table>';
@@ -1727,7 +1727,7 @@ dash.calc('duels_recents', {
     }
     var ev = dash.data('evenements'), po = dash.data('pouls'), mv = dash.data('mouvements'), ls = dash.data('dernier_sondage');
     var events = ev.status === 'ok' ? ev.data.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (e, i) { return Object.assign({ n: i + 1 }, e); }) : [];
-    var cd = Math.ceil((Date.parse('2027-04-18T00:00:00+02:00') - Date.now()) / 86400000);
+    var cd = Math.ceil((Date.parse('2027-04-11T00:00:00+02:00') - Date.now()) / 86400000);
     document.getElementById('countdown').textContent = 'J-' + Math.max(0, cd);
     chart('chart-t1', t1.status === 'ok' && tr.status === 'ok' && moy.status === 'ok' && ev.status !== 'loading', t1.status === 'error' || tr.status === 'error', function () { drawT1(t1.data, tr.data, events); });
     if (t1.status === 'ok') {
@@ -2233,10 +2233,9 @@ window.addEventListener('baro:data', function () {
 <script>
 (function () {
   var AG0 = [
-    { date: '2027-01-26', evenement: 'Décret de convocation des électeurs attendu vers cette date (au plus tard le 7 février) : ouverture des parrainages', source: 'Maire-info', url: 'https://www.maire-info.com/election-presidentielle/presidentielle-un-choix-de-dates-qui-ne-sera-pas-sans-difficulte-pour-les-maires-art26-30951' },
-    { date: '2027-03-12', evenement: 'Date limite de dépôt des parrainages (500 signatures d\'élus)', source: 'Maire-info', url: 'https://www.maire-info.com/election-presidentielle/presidentielle-un-choix-de-dates-qui-ne-sera-pas-sans-difficulte-pour-les-maires-art26-30951' },
-    { date: '2027-04-18', evenement: 'Premier tour de l\'élection présidentielle', source: 'LCP', url: 'https://lcp.fr/actualites/presidentielle-2027-les-dates-du-premier-et-du-second-tour-fixees-438582' },
-    { date: '2027-05-02', evenement: 'Second tour de l\'élection présidentielle', source: 'LCP', url: 'https://lcp.fr/actualites/presidentielle-2027-les-dates-du-premier-et-du-second-tour-fixees-438582' }
+    { date: '2027-01-31', evenement: 'Date limite de publication du décret de convocation des électeurs (attendu fin janvier) ; il fixe les autres dates de la campagne, et les parrainages s\'ouvrent le lendemain', source: 'Élysée et LCP', url: 'https://www.elysee.fr/emmanuel-macron/2026/12/23/communique-de-presse-1' },
+    { date: '2027-04-11', evenement: 'Premier tour de l\'élection présidentielle', source: 'Élysée', url: 'https://www.elysee.fr/emmanuel-macron/2026/12/23/communique-de-presse-1' },
+    { date: '2027-04-25', evenement: 'Second tour de l\'élection présidentielle', source: 'Élysée', url: 'https://www.elysee.fr/emmanuel-macron/2026/12/23/communique-de-presse-1' }
   ];
   var fd = function (d, y) { return new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', y ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }); };
   function li(d, txt, src, url) {
@@ -2304,7 +2303,7 @@ window.addEventListener('baro:data', function () {
     if (ev && ago(ev.date) <= 7) items.push('<b>' + (ago(ev.date) <= 0 ? 'Aujourd\'hui' : 'Le ' + fd(ev.date)) + ' :</b> ' + esc(ev.evenement) + (ev.url ? ' <a href="' + esc(ev.url) + '" target="_blank" rel="noopener">' + esc(ev.source || 'Source') + '</a>' : ''));
     // Prochain rendez-vous
     var ag = (ds.agenda_barometre || []).filter(function (a) { return ago(a.date) <= 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
-    if (ag) items.push('<b>Prochain rendez-vous, le ' + fd(ag.date) + ' :</b> ' + esc(ag.evenement) + '. Premier tour dans ' + Math.max(0, Math.ceil((new Date('2027-04-18T00:00:00') - today) / 864e5)) + ' jours.');
+    if (ag) items.push('<b>Prochain rendez-vous, le ' + fd(ag.date) + ' :</b> ' + esc(ag.evenement) + '. Premier tour dans ' + Math.max(0, Math.ceil((new Date('2027-04-11T00:00:00') - today) / 864e5)) + ' jours.');
     if (feed.updated_iso) { var u = new Date(feed.updated_iso); document.getElementById('today-since').textContent = '· mis à jour le ' + u.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); }
     ul.innerHTML = items.map(function (t) { return '<li>' + t + '</li>'; }).join('');
     document.getElementById('today-hint').textContent = items.length + ' point' + (items.length > 1 ? 's' : '') + ' · voir le détail';
