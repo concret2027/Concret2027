@@ -455,6 +455,10 @@ def agreger(archive, sources, noms_cfg, regs, sans, noms=None):
         # Exemples : les 3 derniers articles qui ont le nom dans le titre, complétés au besoin par ceux qui l'ont dans le chapeau.
         # Les 10 derniers articles de chaque candidat (titre ou chapeau), du plus récent au plus ancien : affichés quand on touche son nom.
         'derniers': {c: derniers(v) for c, v in exemples.items()},
+        # Les 10 derniers articles de chaque candidat pour chacun des deux derniers jours (boutons « Aujourd'hui » et « Hier »),
+        # datés comme les barres (jour de l'article, heure de Paris).
+        'derniers_jours': {d: {c: derniers([x for x in v if x['jour'] == d]) for c, v in exemples.items() if any(x['jour'] == d for x in v)}
+                           for d in sorted(jours)[-2:]},
         'exemples': {c: (list(reversed([x for x in v if x['champ'] == 'titre'][-3:])) + list(reversed([x for x in v if x['champ'] != 'titre'][-3:])))[:3] for c, v in exemples.items()},
     }
 

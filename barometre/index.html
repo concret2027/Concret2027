@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="concret-version" content="f096ccc8e2ec">
+<meta name="concret-version" content="15af811846d6">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/donnees/icone/icone-32.png">
@@ -2110,9 +2110,13 @@ window.addEventListener('baro:data', function () {
     if (e.type === 'keydown') e.preventDefault();
     var suiv = bar.nextElementSibling;
     if (suiv && suiv.classList.contains('bx-pder')) { suiv.remove(); bar.setAttribute('aria-expanded', 'false'); return; }
-    var L = (PR.P.derniers || {})[bar.dataset.c] || [], d = document.createElement('ul'); d.className = 'bx-pder pt-hors';
+    // La liste suit le bouton choisi : aujourd'hui ou la veille, seulement les articles de ce jour-là ; sur 7 jours, les 10 derniers.
+    var dj = PR.jourListe, DJ = PR.P.derniers_jours, c0 = bar.dataset.c;
+    var L = !dj ? (PR.P.derniers || {})[c0] || [] : DJ && DJ[dj] ? DJ[dj][c0] || []
+      : ((PR.P.derniers || {})[c0] || []).filter(function (a) { return a.quand && new Date(a.quand).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) === dj; });
+    var d = document.createElement('ul'); d.className = 'bx-pder pt-hors';
     d.innerHTML = L.length ? L.map(function (a) { var q = a.quand ? new Date(a.quand) : null;
-      return '<li><a href="' + esc(a.lien) + '" target="_blank" rel="noopener">' + esc(a.titre) + '</a> <span>' + esc(a.media) + (a.autres && a.autres.length ? ' et ' + (a.autres.length === 1 ? esc(a.autres[0]) : a.autres.length + ' autres médias') : '') + (q ? ', ' + q.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }) + ' ' + q.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : '') + '</span></li>'; }).join('') : '<li>Aucun article relevé.</li>';
+      return '<li><a href="' + esc(a.lien) + '" target="_blank" rel="noopener">' + esc(a.titre) + '</a> <span>' + esc(a.media) + (a.autres && a.autres.length ? ' et ' + (a.autres.length === 1 ? esc(a.autres[0]) : a.autres.length + ' autres médias') : '') + (q ? ', ' + q.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }) + ' ' + q.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : '') + '</span></li>'; }).join('') : '<li>' + (dj ? 'Aucun article relevé ce jour-là.' : 'Aucun article relevé.') + '</li>';
     bar.parentNode.insertBefore(d, bar.nextSibling); bar.setAttribute('aria-expanded', 'true');
   };
   ['presse-bars', 'presse-tous'].forEach(function (id) { el(id).addEventListener('click', ouvrir); el(id).addEventListener('keydown', ouvrir); });
@@ -2150,6 +2154,7 @@ window.addEventListener('baro:data', function () {
     // Les barres : aujourd'hui, la veille ou les 7 derniers jours (choix du lecteur, gardé d'un relevé à l'autre).
     var barres = function () {
       var m = PR.b === 'hier' && !hier ? 'jour' : PR.b, k = m === 'jour' ? compte([auj]) : m === 'hier' ? compte([hier]) : k7;
+      PR.jourListe = m === 'jour' ? auj : m === 'hier' ? hier : null;
       var Cb = Object.keys(k.t).sort(function (a, b) { return k.t[b] - k.t[a] || k.a[b] - k.a[a] || a.localeCompare(b, 'fr'); }), mxb = Math.max(1, k.t[Cb[0]] || 0);
       var barre = function (c) {
         return '<div class="bx-pbar' + (P.derniers ? ' bx-pclic' : '') + '" role="listitem"' + (P.derniers ? ' tabindex="0" aria-expanded="false" data-c="' + esc(c) + '"' : '') + '><div class="n"><i style="background:' + BX.col(c) + '"></i>' + esc(BX.full(c)) + '</div><div class="t"><b style="width:' + (100 * k.t[c] / mxb).toFixed(1) + '%;background:' + BX.col(c) + '"></b></div><div class="v">' + nf(k.t[c]) + (MJ ? '<small>' + nf(k.a[c]) + ' art.</small>' : '') + '</div></div>';
@@ -2160,7 +2165,7 @@ window.addEventListener('baro:data', function () {
       var per = m === 'jour' ? (auj === ajd ? 'aujourd\'hui, en cours' : 'le ' + jour(auj)) + debut(auj) + ', relevé de ' + h
         : m === 'hier' ? 'le ' + jour(hier) + debut(hier)
         : (D.length < 7 ? 'depuis le ' + jour(D[0]) + (J[0] === '2026-11-07' ? ' à 18 h 00' : '') + ', début du relevé' : 'sur les 7 derniers jours, du ' + jour(D[0]) + ' au ' + jour(auj)) + ', relevé de ' + h;
-      el('presse-periode').textContent = (MJ ? 'Médias qui citent chaque candidat (en petit : articles), ' : 'Articles qui citent chaque candidat, ') + per + '.' + (P.derniers ? ' Touchez un nom pour ses derniers articles.' : '') + (secours ? ' Les relevés plus récents n\'ont pas pu être chargés : rechargez la page.' : '');
+      el('presse-periode').textContent = (MJ ? 'Médias qui citent chaque candidat (en petit : articles), ' : 'Articles qui citent chaque candidat, ') + per + '.' + (P.derniers ? (m === '7j' ? ' Touchez un nom pour ses derniers articles.' : ' Touchez un nom pour ses articles de ce jour.') : '') + (secours ? ' Les relevés plus récents n\'ont pas pu être chargés : rechargez la page.' : '');
       Array.prototype.forEach.call(el('presse-mode').querySelectorAll('button'), function (bt) {
         var v = bt.dataset.m; bt.setAttribute('aria-pressed', v === m ? 'true' : 'false');
         if (v === 'jour') bt.textContent = auj === ajd ? 'Aujourd\'hui' : jour(auj);
